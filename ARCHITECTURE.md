@@ -165,6 +165,219 @@ Admin action ──creates──> AuditLog
 
 Services are a predefined list maintained by admins. Business owners select from the list — they cannot create freeform services. This protects data integrity and search consistency.
 
+### Database Schema
+
+14 tables total. Each table was designed using the five-question framework (Identity, Lifecycle, Ownership, Validation, Failure).
+
+#### User
+
+```
+User
+├── id                    (UUID, primary key)
+├── name                  (string, required)
+├── email                 (string, unique, required, immutable)
+├── phone_number          (string, nullable — for future secondary auth)
+├── profile_picture_url   (string, nullable)
+├── email_verified        (boolean, default false)
+├── role                  (enum: USER, ADMIN — default USER)
+├── is_active             (boolean, default true — false = suspended)
+├── created_at            (timestamp)
+└── updated_at            (timestamp)
+```
+
+#### OTP Verification
+
+Temporary table for email OTP codes. Uses `email` instead of `user_id` because the user record may not exist yet (first-time registration).
+
+```
+OtpVerification
+├── id              (UUID, primary key)
+├── email           (string, required)
+├── code            (string, required — 6-digit OTP)
+├── status          (enum: ACTIVE, USED, EXPIRED — default ACTIVE)
+├── attempts        (integer, default 0 — freeze after limit)
+├── expires_at      (timestamp)
+├── created_at      (timestamp)
+└── updated_at      (timestamp)
+```
+
+#### City
+
+```
+City
+├── id              (UUID, primary key)
+├── name            (string, required, unique)
+├── created_at      (timestamp)
+└── updated_at      (timestamp)
+```
+
+#### Township
+
+```
+Township
+├── id              (UUID, primary key)
+├── name            (string, required)
+├── city_id         (FK → City, required)
+├── created_at      (timestamp)
+├── updated_at      (timestamp)
+└── UNIQUE(name, city_id)
+```
+
+#### Category
+
+```
+Category
+├── id              (UUID, primary key)
+├── name            (string, required, unique)
+├── created_at      (timestamp)
+└── updated_at      (timestamp)
+```
+
+#### Service
+
+```
+Service
+├── id              (UUID, primary key)
+├── name            (string, required, unique)
+├── created_at      (timestamp)
+└── updated_at      (timestamp)
+```
+
+#### Business
+
+```
+Business
+├── id                    (UUID, primary key)
+├── name                  (string, required)
+├── description           (text, nullable)
+├── email                 (string, nullable)
+├── phone                 (string, nullable)
+├── address               (string, required)
+├── profile_picture_url   (string, nullable)
+├── township_id           (FK → Township, required)
+├── status                (enum: ACTIVE, SUSPENDED, REMOVED — default ACTIVE)
+├── is_verified           (boolean, default false — admin marks as legitimate)
+├── average_rating        (decimal, default 0 — intentional denormalization)
+├── review_count          (integer, default 0 — intentional denormalization)
+├── created_at            (timestamp)
+├── updated_at            (timestamp)
+└── removed_at            (timestamp, nullable)
+```
+
+`average_rating` and `review_count` are intentionally denormalized for read performance. They must be updated whenever a review is created or hidden.
+
+#### Junction Tables
+
+```
+business_categories
+├── business_id     (FK → Business)
+├── category_id     (FK → Category)
+└── PRIMARY KEY(business_id, category_id)
+
+business_services
+├── business_id     (FK → Business)
+├── service_id      (FK → Service)
+└── PRIMARY KEY(business_id, service_id)
+```
+
+#### Review
+
+Reviews are immutable. Users cannot edit or delete their own reviews. Only admins can hide reviews.
+
+```
+Review
+├── id              (UUID, primary key)
+├── user_id         (FK → User, required)
+├── business_id     (FK → Business, required)
+├── rating          (integer, 1-5, required)
+├── text            (string, required)
+├── image_url       (string, nullable)
+├── status          (enum: ACTIVE, HIDDEN — default ACTIVE)
+├── hidden_by       (FK → User, nullable — the admin who hid it)
+├── hidden_at       (timestamp, nullable)
+├── created_at      (timestamp)
+├── updated_at      (timestamp)
+└── UNIQUE(user_id, business_id)
+```
+
+#### Business Owner Response
+
+One response per review. Business owner can edit their response. Admin can hide inappropriate responses.
+
+```
+BusinessOwnerResponse
+├── id              (UUID, primary key)
+├── review_id       (FK → Review, required, unique)
+├── user_id         (FK → User, required — the business owner)
+├── text            (string, required)
+├── status          (enum: ACTIVE, HIDDEN — default ACTIVE)
+├── hidden_by       (FK → User, nullable)
+├── hidden_at       (timestamp, nullable)
+├── created_at      (timestamp)
+└── updated_at      (timestamp)
+```
+
+#### Report
+
+Uses polymorphic relationship (`target_type` + `target_id`) instead of nullable foreign keys to avoid ambiguous states.
+
+```
+Report
+├── id              (UUID, primary key)
+├── user_id         (FK → User, required — who reported)
+├── target_type     (enum: BUSINESS, REVIEW)
+├── target_id       (UUID, required — id of the reported thing)
+├── reason          (enum: SPAM, INAPPROPRIATE, FAKE, OTHER)
+├── description     (text, nullable — optional detail from reporter)
+├── status          (enum: PENDING, REVIEWED, RESOLVED, DISMISSED — default PENDING)
+├── reviewed_by     (FK → User, nullable — the admin)
+├── reviewed_at     (timestamp, nullable)
+├── resolved_at     (timestamp, nullable)
+├── created_at      (timestamp)
+└── updated_at      (timestamp)
+```
+
+#### Business Claim
+
+```
+BusinessClaim
+├── id                (UUID, primary key)
+├── user_id           (FK → User, required — who is claiming)
+├── business_id       (FK → Business, required)
+├── evidence_text     (text, required — "I am the owner because...")
+├── evidence_url      (string, nullable — photo proof)
+├── status            (enum: PENDING, APPROVED, REJECTED — default PENDING)
+├── reviewed_by       (FK → User, nullable — the admin)
+├── reviewed_at       (timestamp, nullable)
+├── rejection_reason  (text, nullable)
+├── created_at        (timestamp)
+├── updated_at        (timestamp)
+└── UNIQUE(business_id) WHERE status IN (PENDING, APPROVED)
+```
+
+#### Audit Log
+
+Append-only. No updates, no deletes. This table is immutable by design.
+
+```
+AuditLog
+├── id              (UUID, primary key)
+├── actor_id        (FK → User, required — the admin)
+├── action          (string, required — e.g. "CLAIM_APPROVED", "REVIEW_HIDDEN")
+├── target_type     (enum: BUSINESS, REVIEW, REPORT, CLAIM, USER, SERVICE, CATEGORY, CITY, TOWNSHIP)
+├── target_id       (UUID, required)
+├── details         (JSON, nullable — extra context)
+└── created_at      (timestamp)
+```
+
+No `updated_at`. No soft-delete. Append-only.
+
+### Normalization Strategy
+
+- **Normalize by default** — store each fact once, in one place
+- **Denormalize only for proven read performance needs** — `average_rating` and `review_count` on Business table
+- **Junction tables for many-to-many** — `business_categories`, `business_services`
+
 ### Data Integrity Rules
 
 These rules are non-negotiable. They must be enforced at both the API layer and the database layer (constraints).
@@ -173,14 +386,18 @@ These rules are non-negotiable. They must be enforced at both the API layer and 
 |---|---|
 | One review per user per business | Unique constraint on (user_id, business_id) |
 | Reviews cannot be deleted by business owners | No delete endpoint exists in `/api/business/*` |
+| Reviews are immutable | No edit endpoint for reviews. Users cannot modify after submission. |
 | Reviews hidden only by admin (soft-delete) | `hidden_at` + `hidden_by` fields, requires AuditLog entry |
 | One active claim per business | Unique constraint on business_id where status = pending or approved |
 | Business claim requires admin approval | Status flow: pending → approved/rejected, only admin can transition |
 | Every admin action creates AuditLog entry | Service layer enforces — no admin mutation without log |
+| AuditLog is append-only | No update or delete endpoints. No `updated_at` column. |
 | Business belongs to one or more categories | Junction table, at least one required |
 | Business offers one or more services | Junction table |
 | Business belongs to exactly one township | Foreign key, NOT NULL |
 | Township belongs to exactly one city | Foreign key, NOT NULL |
+| OTP attempts are limited | `attempts` counter, freeze after threshold |
+| Only email-verified users can post reviews | API-level check on `user.email_verified` |
 
 ---
 
