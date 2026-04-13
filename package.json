@@ -1,0 +1,19 @@
+{
+  "name": "findit-mm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Trust-focused local services discovery platform for Myanmar",
+  "scripts": {
+    "dev:api": "pnpm --filter @findit-mm/api dev",
+    "dev:admin": "pnpm --filter @findit-mm/admin dev",
+    "dev:business": "pnpm --filter @findit-mm/business dev",
+    "build:api": "pnpm --filter @findit-mm/api build",
+    "build:admin": "pnpm --filter @findit-mm/admin build",
+    "build:business": "pnpm --filter @findit-mm/business build",
+    "test": "pnpm --filter @findit-mm/api test",
+    "test:e2e": "pnpm --filter @findit-mm/api test:e2e",
+    "db:generate": "pnpm --filter @findit-mm/api db:generate",
+    "db:migrate": "pnpm --filter @findit-mm/api db:migrate",
+    "db:seed": "pnpm --filter @findit-mm/api db:seed"
+  }
+}
