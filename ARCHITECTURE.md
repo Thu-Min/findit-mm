@@ -583,6 +583,226 @@ findit-mm/
 
 ---
 
+## 9. Error Handling
+
+### Error Response Shape
+
+Every error from the API uses the same structure:
+
+```json
+{
+  "statusCode": 401,
+  "error": "UNAUTHORIZED",
+  "message": "Invalid or expired access token"
+}
+```
+
+- `statusCode` — HTTP status code
+- `error` — machine-readable code (frontends switch on this for translations)
+- `message` — human-readable explanation (for debugging, not for user display)
+
+### Error Categories
+
+| Category | Status Code | Cause |
+|---|---|---|
+| Validation | 400 | Client sent bad data |
+| Authentication | 401 | Not logged in or token expired |
+| Authorization | 403 | Logged in but not allowed |
+| Not Found | 404 | Resource doesn't exist |
+| Conflict | 409 | Business rule violation |
+| Rate Limit | 429 | Too many requests |
+| Server Error | 500 | Internal failure |
+| Unavailable | 503 | Database or critical service is down |
+
+### Error Handling Layers
+
+```
+Request → Guards (401, 403) → Controllers (400) → Services (404, 409) → Database
+                                                                          │
+                                              Constraint violation caught by service → 409
+
+Anything uncaught → Global Exception Filter → 500
+```
+
+Each layer handles its own errors. The Global Exception Filter catches everything that slips through.
+
+### Security Rule
+
+Never expose stack traces, table names, file paths, or library versions to the client. The Global Exception Filter logs the full error internally and returns a generic response to the client.
+
+### Error Codes
+
+**Auth:**
+`INVALID_OTP`, `OTP_EXPIRED`, `OTP_MAX_ATTEMPTS`, `TOKEN_EXPIRED`, `TOKEN_INVALID`, `REFRESH_TOKEN_EXPIRED`
+
+**Authorization:**
+`UNAUTHORIZED`, `FORBIDDEN`, `NOT_BUSINESS_OWNER`, `EMAIL_NOT_VERIFIED`
+
+**Business Rules:**
+`REVIEW_ALREADY_EXISTS`, `BUSINESS_NOT_FOUND`, `CLAIM_ALREADY_EXISTS`, `BUSINESS_SUSPENDED`
+
+**Validation:**
+`VALIDATION_FAILED`, `INVALID_RATING`
+
+**System:**
+`SYSTEM_MAINTENANCE` (503 — database or critical service is down, frontends show maintenance screen)
+
+---
+
+## 10. Testing Strategy
+
+### What to Test
+
+Test what kills you — Security (#1) and Data Integrity (#2).
+
+**Unit Tests (most tests):**
+- Guards — test both allow and reject cases for every guard
+- Services — test every business rule is enforced and what happens when violated
+
+**Integration Tests (selective):**
+- Auth flow — OTP → token → protected endpoint
+- Database constraints — prove unique constraints reject bad data
+- Admin actions — prove every mutation creates an AuditLog entry
+
+**E2E Tests (3 critical journeys):**
+1. User searches → finds business → writes review
+2. Business owner claims listing → admin approves
+3. Admin hides review → review no longer visible to users
+
+### What NOT to Test in MVP
+
+- Frontend components (UI changes too frequently, tests break constantly)
+- Controllers (NestJS validation pipes handle input — only test if customized)
+- Styling and layout
+- External service internals (mock email service, don't test SendGrid)
+
+### When Tests Run
+
+CI pipeline (GitHub Actions) on every push. No pre-commit hooks — keeps AI agent workflow unblocked.
+
+### Testing Rules for AI Agents
+
+1. Every guard must have unit tests — test both allow and reject
+2. Every business rule in a service must have a unit test
+3. Integration tests for data integrity constraints
+4. No tests for trivial getters/setters
+5. Test the sad path more than the happy path
+
+---
+
+## 11. Deployment
+
+### Infrastructure
+
+```
+┌─────────────────────────────────────────┐
+│              AWS                         │
+│                                         │
+│   ┌──────────┐       ┌──────────────┐   │
+│   │   EC2     │       │    RDS       │   │
+│   │ (t3.small)│       │  PostgreSQL  │   │
+│   │          │       │  (db.t3.micro)│   │
+│   │ - API    │──────>│  (managed)   │   │
+│   │ - Admin  │       └──────────────┘   │
+│   │ - Biz    │                          │
+│   └──────────┘                          │
+└─────────────────────────────────────────┘
+```
+
+**EC2 (one instance)** — runs NestJS API + both Next.js dashboards behind a reverse proxy.
+
+**RDS (managed PostgreSQL)** — AWS handles backups, patches, failover. Data is the most valuable asset — don't self-manage it.
+
+### Reverse Proxy Routing (Nginx/Caddy)
+
+```
+api.finditm.com       → NestJS API (port 3000)
+admin.finditm.com     → Admin Dashboard (port 3001)
+business.finditm.com  → Business Dashboard (port 3002)
+```
+
+### CI/CD Pipeline
+
+```
+Push to GitHub → GitHub Actions
+    ├── Run unit tests
+    ├── Run integration tests (test DB)
+    ├── Build all apps
+    └── (all pass) → SSH deploy to EC2 → restart services
+```
+
+### Mobile App Deployment
+
+Separate pipeline: Expo EAS → builds → submits to Google Play / Apple App Store.
+
+### Estimated Cost
+
+| Service | Monthly |
+|---|---|
+| EC2 t3.small | ~$15-18 |
+| RDS db.t3.micro | ~$15-20 |
+| Data transfer | ~$2-5 |
+| **Total** | **~$35-45** |
+
+---
+
+## 12. Environment & Configuration
+
+### Rules
+
+1. **Never commit .env files.** Add to `.gitignore`.
+2. **Always commit `.env.example`** with placeholder values — this is the documentation.
+3. **Each app has its own .env.** The API has the most secrets; frontends mostly need the API URL.
+4. **Crash on missing vars.** The API must validate all required environment variables at startup and refuse to start if any are missing.
+
+### Required Variables
+
+```
+# apps/api/.env.example
+DATABASE_URL=postgresql://user:password@host:5432/finditm
+JWT_SECRET=your-secret-key-here
+JWT_REFRESH_SECRET=your-refresh-secret-key-here
+EMAIL_SERVICE_API_KEY=your-sendgrid-key
+FILE_STORAGE_BUCKET=your-s3-bucket
+FILE_STORAGE_REGION=ap-southeast-1
+NODE_ENV=development
+
+# apps/admin/.env.example
+NEXT_PUBLIC_API_URL=http://localhost:3000
+
+# apps/business/.env.example
+NEXT_PUBLIC_API_URL=http://localhost:3000
+
+# apps/mobile/.env.example
+API_URL=http://localhost:3000
+```
+
+---
+
+## 13. Logging & Observability
+
+### Application Logs
+
+The API logs to files on the EC2 server:
+- Every request (method, path, status code, response time)
+- Every error (with stack trace — internal only, never sent to client)
+- Every auth failure (potential attack indicator)
+- Every admin action (mirrors AuditLog table)
+
+### Health Check
+
+```
+GET /api/health → { "status": "ok", "database": "connected" }
+```
+
+Monitored by a free uptime service (e.g., UptimeRobot) that pings every minute and alerts on downtime.
+
+### Error Alerting
+
+Manual log review for MVP. No external error tracking service.
+
+---
+
 ## Instructions for AI Agents
 
 When implementing features in this project:
