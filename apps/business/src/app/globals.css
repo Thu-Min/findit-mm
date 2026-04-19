@@ -1,0 +1,17 @@
+@import "tailwindcss";
+@import "@findit-mm/ui/tokens.css";
+@source "../../../../packages/ui/src/**/*.{ts,tsx}";
+
+:root {
+  color-scheme: light;
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  background-color: #f8fafc;
+  color: #0f172a;
+}
