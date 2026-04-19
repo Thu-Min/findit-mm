@@ -5,9 +5,12 @@ import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { DatabaseModule } from "./database/database.module";
 import { HealthController } from "./health.controller";
 import { validateEnv } from "./config/env.validation";
+import { AdminModule } from "./modules/admin/admin.module";
 import { AuthModule } from "./modules/auth/auth.module";
+import { BusinessModule } from "./modules/business/business.module";
 import { EmailModule } from "./modules/email/email.module";
 import { SharedModule } from "./modules/shared/shared.module";
+import { UserModule } from "./modules/user/user.module";
 
 @Module({
   imports: [
@@ -20,6 +23,9 @@ import { SharedModule } from "./modules/shared/shared.module";
     EmailModule,
     SharedModule,
     AuthModule,
+    UserModule,
+    BusinessModule,
+    AdminModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
