@@ -1,0 +1,12 @@
+export const OTP_CONFIG = {
+  CODE_LENGTH: 6,
+  LIFETIME_MS: 10 * 60 * 1000,
+  MAX_ATTEMPTS: 5,
+  REQUESTS_PER_WINDOW: 3,
+  REQUEST_WINDOW_MS: 15 * 60 * 1000,
+} as const;
+
+export const JWT_CONFIG = {
+  ACCESS_TOKEN_TTL: "15m",
+  REFRESH_TOKEN_TTL_MS: 30 * 24 * 60 * 60 * 1000,
+} as const;
