@@ -7,6 +7,7 @@ import { HealthController } from "./health.controller";
 import { validateEnv } from "./config/env.validation";
 import { AuthModule } from "./modules/auth/auth.module";
 import { EmailModule } from "./modules/email/email.module";
+import { SharedModule } from "./modules/shared/shared.module";
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { EmailModule } from "./modules/email/email.module";
     ThrottlerModule.forRoot([{ ttl: 60 * 1000, limit: 100 }]),
     DatabaseModule,
     EmailModule,
+    SharedModule,
     AuthModule,
   ],
   controllers: [HealthController],
