@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@findit-mm/ui/badge";
+import { Button } from "@findit-mm/ui/button";
+import { Card, CardContent } from "@findit-mm/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@findit-mm/ui/table";
 
 interface AuditEntry {
   id: string;

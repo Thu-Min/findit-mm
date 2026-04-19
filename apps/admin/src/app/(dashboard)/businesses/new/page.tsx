@@ -6,12 +6,12 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { apiClient } from "@/lib/api-client";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { MultiSelect, Option } from "@/components/multi-select";
+import { Button } from "@findit-mm/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@findit-mm/ui/card";
+import { Input } from "@findit-mm/ui/input";
+import { Label } from "@findit-mm/ui/label";
+import { Textarea } from "@findit-mm/ui/textarea";
+import { MultiSelect, Option } from "@findit-mm/ui/multi-select";
 import { useState } from "react";
 
 const schema = z.object({

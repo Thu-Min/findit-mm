@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Building2, FileText, Gavel, LayoutDashboard, ListTree, LogOut, ShieldCheck, Tag } from "lucide-react";
-import { cn } from "@/lib/cn";
-import { Button } from "./ui/button";
+import { cn } from "@findit-mm/ui/cn";
+import { Button } from "@findit-mm/ui/button";
 
 interface NavItem {
   href: string;

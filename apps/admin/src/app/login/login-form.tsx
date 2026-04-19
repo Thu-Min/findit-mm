@@ -5,10 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@findit-mm/ui/button";
+import { Input } from "@findit-mm/ui/input";
+import { Label } from "@findit-mm/ui/label";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@findit-mm/ui/card";
 
 const emailSchema = z.object({ email: z.string().email() });
 const otpSchema = z.object({ code: z.string().length(6) });

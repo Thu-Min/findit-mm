@@ -3,12 +3,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiClient } from "@/lib/api-client";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Button } from "@findit-mm/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@findit-mm/ui/card";
+import { Badge } from "@findit-mm/ui/badge";
+import { Textarea } from "@findit-mm/ui/textarea";
+import { Input } from "@findit-mm/ui/input";
+import { Label } from "@findit-mm/ui/label";
 
 interface PendingReport {
   id: string;

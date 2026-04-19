@@ -1,5 +1,5 @@
 import { type HTMLAttributes, type TdHTMLAttributes, type ThHTMLAttributes } from "react";
-import { cn } from "@/lib/cn";
+import { cn } from "./cn";
 
 export function Table({ className, ...props }: HTMLAttributes<HTMLTableElement>) {
   return (

@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Button } from "@findit-mm/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@findit-mm/ui/card";
+import { Input } from "@findit-mm/ui/input";
+import { Label } from "@findit-mm/ui/label";
 
 export default function AdminsPage() {
   const [email, setEmail] = useState("");
