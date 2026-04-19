@@ -372,6 +372,22 @@ AuditLog
 
 No `updated_at`. No soft-delete. Append-only.
 
+#### Refresh Token
+
+Stores hashed refresh tokens for stateful JWT refresh with rotation and revocation.
+
+```
+RefreshToken
+├── id              (UUID, primary key)
+├── user_id         (FK → User, required)
+├── token_hash      (string, required — SHA-256 of the raw refresh token)
+├── expires_at      (timestamp, required)
+├── revoked_at      (timestamp, nullable — set on rotation or logout)
+├── replaced_by     (UUID, nullable — next token after rotation, for detection of reuse)
+├── created_at      (timestamp)
+└── INDEX(user_id), INDEX(token_hash)
+```
+
 ### Normalization Strategy
 
 - **Normalize by default** — store each fact once, in one place
@@ -396,7 +412,12 @@ These rules are non-negotiable. They must be enforced at both the API layer and 
 | Business offers one or more services | Junction table |
 | Business belongs to exactly one township | Foreign key, NOT NULL |
 | Township belongs to exactly one city | Foreign key, NOT NULL |
-| OTP attempts are limited | `attempts` counter, freeze after threshold |
+| OTP attempts are limited | `attempts` counter, freeze after 5 wrong guesses |
+| OTP expires after 10 minutes | `expires_at` timestamp |
+| OTP request rate limited | Max 3 OTP requests per 15 minutes per email |
+| Business owner cannot review own business | Service layer checks approved BusinessClaim before review creation |
+| Refresh token rotation on use | Every refresh issues a new token, old one revoked |
+| Refresh token reuse detection | If a revoked token is used, all tokens for that user are revoked (potential theft) |
 | Only email-verified users can post reviews | API-level check on `user.email_verified` |
 
 ---
@@ -416,8 +437,10 @@ User enters email
 
 | Token | Lifetime | Purpose |
 |---|---|---|
-| Access Token | 15–30 minutes | Sent with every API request |
-| Refresh Token | 7–30 days | Used to get new access token when expired |
+| Access Token | 15 minutes | Sent with every API request. Stateless JWT, verified by signature. |
+| Refresh Token | 30 days | Used to get new access token. DB-backed (hashed), rotated on every use. |
+
+**Refresh token rotation:** Every refresh issues a new token and marks the old one as revoked. If a revoked token is used, all tokens for that user are revoked — this detects potential token theft.
 
 **Token Storage:**
 
@@ -448,6 +471,27 @@ User enters email
 ### First Admin
 
 Created via **database seed script** during deployment. No registration endpoint for admins exists. Subsequent admins are invited by existing admins through the Admin Dashboard — every invite is logged in AuditLog.
+
+### Rate Limiting
+
+Uses `@nestjs/throttler` for abuse prevention:
+
+| Endpoint group | Limit |
+|---|---|
+| Global default | 100 requests per minute per IP |
+| `POST /auth/request-otp` | 3 requests per 15 minutes per email |
+| `POST /reports` | 10 reports per hour per user |
+| `POST /businesses/:id/report` | 1 report per business per user per hour |
+| `POST /reviews/:id/report` | 1 report per review per user per hour |
+
+### OTP Parameters
+
+| Parameter | Value |
+|---|---|
+| Code length | 6 digits |
+| Lifetime | 10 minutes |
+| Max wrong attempts | 5 (then OTP frozen, must request new) |
+| Max requests per email | 3 per 15 minutes |
 
 ---
 
@@ -678,6 +722,10 @@ E2E tests are written in **Maestro** (YAML) — lives in `apps/mobile/.maestro/`
 - Styling and layout
 - External service internals (mock email service, don't test SendGrid)
 
+### Test Database
+
+Integration tests run against a separate local PostgreSQL database named `finditmm_test`. The test DB is created manually once, migrations run before the test suite, and each test cleans up its own data. `DATABASE_URL_TEST` in `.env` points to it.
+
 ### When Tests Run
 
 CI pipeline (GitHub Actions) on every push. No pre-commit hooks — keeps AI agent workflow unblocked.
@@ -761,10 +809,11 @@ Separate pipeline: Expo EAS → builds → submits to Google Play / Apple App St
 
 ```
 # apps/api/.env.example
-DATABASE_URL=postgresql://user:password@host:5432/finditm
+DATABASE_URL=postgresql://user:password@host:5432/finditmm
 JWT_SECRET=your-secret-key-here
 JWT_REFRESH_SECRET=your-refresh-secret-key-here
-EMAIL_SERVICE_API_KEY=your-sendgrid-key
+RESEND_API_KEY=your-resend-api-key
+EMAIL_FROM=noreply@finditm.com
 FILE_STORAGE_BUCKET=your-s3-bucket
 FILE_STORAGE_REGION=ap-southeast-1
 NODE_ENV=development

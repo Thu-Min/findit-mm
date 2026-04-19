@@ -7,12 +7,18 @@ import { reviews, businessOwnerResponses } from "./review";
 import { reports } from "./report";
 import { businessClaims } from "./claim";
 import { auditLogs } from "./audit";
+import { refreshTokens } from "./auth";
 
 export const usersRelations = relations(users, ({ many }) => ({
   reviews: many(reviews),
   reports: many(reports),
   businessClaims: many(businessClaims),
   auditLogs: many(auditLogs),
+  refreshTokens: many(refreshTokens),
+}));
+
+export const refreshTokensRelations = relations(refreshTokens, ({ one }) => ({
+  user: one(users, { fields: [refreshTokens.userId], references: [users.id] }),
 }));
 
 export const citiesRelations = relations(cities, ({ many }) => ({
