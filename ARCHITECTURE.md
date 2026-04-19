@@ -669,6 +669,8 @@ Test what kills you — Security (#1) and Data Integrity (#2).
 2. Business owner claims listing → admin approves
 3. Admin hides review → review no longer visible to users
 
+E2E tests are written in **Maestro** (YAML) — lives in `apps/mobile/.maestro/`. Maestro drives real simulators/devices for the mobile app. API-only E2E scenarios (where no UI is needed) use Jest integration tests.
+
 ### What NOT to Test in MVP
 
 - Frontend components (UI changes too frequently, tests break constantly)

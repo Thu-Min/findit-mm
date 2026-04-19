@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "expo start",
     "android": "expo run:android",
-    "ios": "expo run:ios"
+    "ios": "expo run:ios",
+    "test:e2e": "maestro test .maestro/",
+    "test:smoke": "maestro test .maestro/00-smoke.yaml"
   },
   "dependencies": {
     "expo": "55.0.14",

@@ -1,0 +1,19 @@
+# Smoke test — verifies the app launches and the home screen renders.
+# This is the first test you'll run to confirm your Maestro setup works.
+#
+# Prerequisites:
+#   1. iOS Simulator or Android Emulator is running
+#   2. Mobile app is running (pnpm dev:mobile)
+#   3. Expo Go has the app loaded, OR you have a development build installed
+#
+# To run (Expo Go):
+#   maestro test apps/mobile/.maestro/00-smoke.yaml
+#
+# If using Expo Go, replace the launchApp line with:
+#   - openLink: exp://127.0.0.1:8081
+
+appId: com.finditm.app
+---
+- launchApp
+- assertVisible: "FindIt MM"
+- assertVisible: "Discover trusted local services"
