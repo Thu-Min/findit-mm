@@ -3,17 +3,27 @@
   "version": "0.1.0",
   "private": true,
   "description": "Trust-focused local services discovery platform for Myanmar",
+  "packageManager": "pnpm@10.12.1",
   "scripts": {
-    "dev:api": "pnpm --filter @findit-mm/api dev",
-    "dev:admin": "pnpm --filter @findit-mm/admin dev",
-    "dev:business": "pnpm --filter @findit-mm/business dev",
-    "build:api": "pnpm --filter @findit-mm/api build",
-    "build:admin": "pnpm --filter @findit-mm/admin build",
-    "build:business": "pnpm --filter @findit-mm/business build",
-    "test": "pnpm --filter @findit-mm/api test",
-    "test:e2e": "pnpm --filter @findit-mm/api test:e2e",
-    "db:generate": "pnpm --filter @findit-mm/api db:generate",
-    "db:migrate": "pnpm --filter @findit-mm/api db:migrate",
-    "db:seed": "pnpm --filter @findit-mm/api db:seed"
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "start": "turbo run start",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "dev:api": "turbo run dev --filter=@findit-mm/api",
+    "dev:admin": "turbo run dev --filter=@findit-mm/admin",
+    "dev:business": "turbo run dev --filter=@findit-mm/business",
+    "dev:mobile": "turbo run dev --filter=@findit-mm/mobile",
+    "build:api": "turbo run build --filter=@findit-mm/api",
+    "build:admin": "turbo run build --filter=@findit-mm/admin",
+    "build:business": "turbo run build --filter=@findit-mm/business",
+    "db:generate": "turbo run db:generate --filter=@findit-mm/api",
+    "db:migrate": "turbo run db:migrate --filter=@findit-mm/api",
+    "db:seed": "turbo run db:seed --filter=@findit-mm/api"
+  },
+  "devDependencies": {
+    "turbo": "^2.9.11"
   }
 }
