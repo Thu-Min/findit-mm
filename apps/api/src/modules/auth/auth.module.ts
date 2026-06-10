@@ -20,6 +20,6 @@ import { RefreshTokenService } from "./refresh-token.service";
   ],
   controllers: [AuthController],
   providers: [AuthService, OtpService, RefreshTokenService],
-  exports: [AuthService, RefreshTokenService],
+  exports: [AuthService, RefreshTokenService, JwtModule],
 })
 export class AuthModule {}
