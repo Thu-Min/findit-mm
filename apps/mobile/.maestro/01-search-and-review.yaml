@@ -1,0 +1,129 @@
+# Journey 1 — Search and review (full journey, mobile-only).
+# User logs in via email OTP → searches for a seeded business → opens its
+# detail page → writes a 5-star review → asserts the review appears.
+#
+# STATUS: written against the real screen code (app/login.tsx,
+# app/(app)/index.tsx, app/(app)/business/[id]/index.tsx + review.tsx) but
+# NOT yet executed — no simulator was available when authoring. Verify the
+# selectors with `maestro studio` on first run and adjust if needed.
+#
+# OTP entry — IMPORTANT LIMITATION:
+#   The API has no test-OTP backdoor: OtpService.createOtp() generates a
+#   random 6-digit code (apps/api/src/modules/auth/otp.service.ts) and, in
+#   dev, only logs it to the API console — which Maestro cannot read.
+#   Convention: the flow types ${MAESTRO_OTP}. Before running, start the
+#   OTP-pinning helper from .maestro/README.md, which repeatedly stamps the
+#   ACTIVE otp_verifications row for ${MAESTRO_EMAIL} to ${MAESTRO_OTP} via
+#   SQL while the flow runs. (Pre-seeding an OTP row does NOT work: tapping
+#   "Send code" expires all ACTIVE rows for the email before inserting a new
+#   random one, so the pin must happen after that tap — hence the loop.)
+#
+# Prerequisites:
+#   - API running and reachable at EXPO_PUBLIC_API_URL, DB seeded (pnpm db:seed)
+#   - OTP-pinning helper running for MAESTRO_EMAIL/MAESTRO_OTP (see README)
+#   - Dev build installed (appId com.finditm.app). For Expo Go, replace the
+#     launchApp step with `- openLink: exp://127.0.0.1:8081` and make sure the
+#     app is signed out (Profile → Sign out) since clearState is unavailable.
+#
+# Re-runs: a user may review a business only once (REVIEW_ALREADY_EXISTS).
+#   Re-run with a fresh MAESTRO_EMAIL or run the cleanup SQL in the README.
+#
+# Seed-data note: business names are deterministic (PRNG seed 1968) but
+# generated, so this flow searches "House" — the Restaurant/Tailoring name
+# suffixes ("Tea House", "BBQ House", "Noodle House", "Curry House",
+# "Sewing House") guarantee matches — and taps the first result via the
+# regex ".+ House.*" (which cannot match the search input's own text).
+
+appId: com.finditm.app
+env:
+  MAESTRO_EMAIL: maestro.user@example.com
+  MAESTRO_OTP: "123456"
+---
+# --- Launch logged-out ---
+- launchApp:
+    clearState: true
+- assertVisible: "FindIt MM"
+- assertVisible: "Sign in"
+
+# --- Login: email stage ---
+- tapOn: "you@example.com"          # email TextField placeholder
+- inputText: ${MAESTRO_EMAIL}
+- tapOn: "Send code"
+
+# --- Login: OTP stage (code is pinned by the README helper while we wait) ---
+- extendedWaitUntil:
+    visible: "Enter code"
+    timeout: 15000
+- tapOn: "123456"                   # OTP TextField placeholder
+- inputText: ${MAESTRO_OTP}
+# Give the OTP-pinning helper a beat to stamp the freshly created code.
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Verify & continue"
+
+# --- Home (search screen) ---
+- extendedWaitUntil:
+    visible: "Find a business"      # home screen header title
+    timeout: 20000
+
+# --- Search for a seeded business ---
+- tapOn: "Search by service or business name"
+- inputText: "House"
+- pressKey: Enter                   # commits the query (onSubmitEditing)
+- extendedWaitUntil:
+    visible: ".+ House.*"           # a BusinessCard whose name contains " House"
+    timeout: 15000
+
+# --- Open business detail ---
+- tapOn:
+    text: ".+ House.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Reviews"
+    timeout: 15000
+
+# --- Write a review (modal) ---
+- scrollUntilVisible:
+    element:
+      text: "Write review"
+    direction: DOWN
+- tapOn: "Write review"
+- assertVisible: "Your rating"
+# Stars render as five "★" texts below the "Your rating" label; index 4 is
+# the right-most star → 5-star rating.
+- tapOn:
+    text: "★"
+    index: 4
+    below: "Your rating"
+# Maestro matches text as regex, so the trailing "?" of the placeholder
+# ("What was the experience like?") is written as a wildcard instead.
+- tapOn: "What was the experience like.*"
+- inputText: "Maestro E2E review - smooth experience, five stars."
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      text: "Post review"
+    direction: DOWN
+- tapOn: "Post review"
+
+# --- Confirmation alert, back to detail ---
+- extendedWaitUntil:
+    visible: "Review posted"
+    timeout: 15000
+- tapOn: "OK"
+
+# --- Assert the review appears on the detail screen ---
+# Detail data is fetched on mount; pull-to-refresh to pick up the new review.
+- swipe:
+    direction: DOWN                 # scroll back toward top
+- swipe:
+    direction: DOWN                 # at top: triggers pull-to-refresh
+- waitForAnimationToEnd:
+    timeout: 5000
+- scrollUntilVisible:
+    element:
+      text: "Maestro E2E review - smooth experience, five stars."
+    direction: DOWN
+    timeout: 30000
+- assertVisible: "Maestro E2E review - smooth experience, five stars."
+- takeScreenshot: 01-review-visible

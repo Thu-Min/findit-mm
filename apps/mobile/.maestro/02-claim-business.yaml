@@ -1,0 +1,92 @@
+# Journey 2 — Claim business (mobile-representable part only).
+#
+# SCOPE: The claim journey ("business owner submits claim → admin approves")
+# is dashboard-only by product design: claims are submitted and approved in
+# the business/admin web dashboards (business_claims table; apps/business and
+# apps/admin). The mobile app has NO claim UI — grep for "claim" in
+# apps/mobile returns nothing. Claim submission, admin approval, and the
+# resulting ownership/verification state transitions are covered by the
+# API-level integration suite, not by Maestro.
+#
+# What THIS flow verifies — the mobile side of the journey: a prospective
+# owner can find their business in the app and its public profile (the thing
+# being claimed) renders completely: name, rating, address, About, Contact,
+# Services, and Reviews sections.
+#
+# STATUS: written against the real screen code (app/(app)/business/[id]/
+# index.tsx) but NOT yet executed — no simulator was available when
+# authoring. Verify with `maestro studio` on first run.
+#
+# OTP entry: same convention as 01 — no API test-OTP backdoor exists, so run
+# the OTP-pinning helper from .maestro/README.md with the email/code below.
+#
+# Prerequisites:
+#   - API running and reachable at EXPO_PUBLIC_API_URL, DB seeded (pnpm db:seed)
+#   - OTP-pinning helper running for MAESTRO_EMAIL/MAESTRO_OTP (see README)
+#   - Dev build installed (appId com.finditm.app). For Expo Go, replace the
+#     launchApp step with `- openLink: exp://127.0.0.1:8081` and sign out first.
+
+appId: com.finditm.app
+env:
+  MAESTRO_EMAIL: maestro.owner@example.com
+  MAESTRO_OTP: "123456"
+---
+# --- Launch logged-out ---
+- launchApp:
+    clearState: true
+- assertVisible: "FindIt MM"
+- assertVisible: "Sign in"
+
+# --- Login via email OTP ---
+- tapOn: "you@example.com"
+- inputText: ${MAESTRO_EMAIL}
+- tapOn: "Send code"
+- extendedWaitUntil:
+    visible: "Enter code"
+    timeout: 15000
+- tapOn: "123456"
+- inputText: ${MAESTRO_OTP}
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Verify & continue"
+- extendedWaitUntil:
+    visible: "Find a business"
+    timeout: 20000
+
+# --- Find "my" business (seeded names: see note in 01) ---
+- tapOn: "Search by service or business name"
+- inputText: "House"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: ".+ House.*"
+    timeout: 15000
+- tapOn:
+    text: ".+ House.*"
+    index: 0
+
+# --- Verify the public business profile renders completely ---
+# Every seeded business has a description, a phone number, and >= 2 services,
+# so About / Contact / Services are always present (index.tsx renders them
+# conditionally on that data).
+- extendedWaitUntil:
+    visible: "About"
+    timeout: 15000
+- assertVisible: ".+ House.*"       # business name (title + nav header)
+- assertVisible: "Report"           # report affordance in the nav header
+- scrollUntilVisible:
+    element:
+      text: "Contact"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      text: "Services"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      text: "Reviews"
+    direction: DOWN
+- assertVisible: "Write review"
+- takeScreenshot: 02-business-profile
+
+# Claim submission + admin approval + verified-badge flip: covered by the
+# API integration suite (see header).

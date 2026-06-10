@@ -1,0 +1,143 @@
+# Journey 3 — Moderate review (mobile-representable part only).
+#
+# SCOPE: The moderation journey ("admin hides review → review disappears
+# from app") spans the admin web dashboard, which Maestro mobile cannot
+# drive. The admin-side hide action and the subsequent "review no longer
+# returned by the public API" assertions live in the API-level integration
+# suite. What THIS flow verifies — the mobile entry point of moderation:
+# a user reports a review (ReportForm → POST /user/reviews/:id/report) and
+# sees the confirmation.
+#
+# To be self-contained and seed-independent, the flow first posts its own
+# review (not every seeded business has reviews), then reports the newest
+# review on the business. Reporting any review exercises the same path.
+#
+# STATUS: written against the real screen code (app/(app)/business/[id]/
+# index.tsx + review.tsx, app/(app)/reviews/[id]/report.tsx,
+# src/components/ReportForm.tsx) but NOT yet executed — no simulator was
+# available when authoring. Verify with `maestro studio` on first run.
+#
+# OTP entry: same convention as 01 — no API test-OTP backdoor exists, so run
+# the OTP-pinning helper from .maestro/README.md with the email/code below.
+# This flow uses its own default email so its review post never collides
+# with the one from 01 (a user can review a business only once).
+#
+# Prerequisites:
+#   - API running and reachable at EXPO_PUBLIC_API_URL, DB seeded (pnpm db:seed)
+#   - OTP-pinning helper running for MAESTRO_EMAIL/MAESTRO_OTP (see README)
+#   - Dev build installed (appId com.finditm.app). For Expo Go, replace the
+#     launchApp step with `- openLink: exp://127.0.0.1:8081` and sign out first.
+#
+# Re-runs: review posting (once per user+business) and report rate-limiting
+#   (429 on repeat reports) both block immediate re-runs with the same email.
+#   Use a fresh MAESTRO_EMAIL or the cleanup SQL in the README.
+
+appId: com.finditm.app
+env:
+  MAESTRO_EMAIL: maestro.moderator@example.com
+  MAESTRO_OTP: "123456"
+---
+# --- Launch logged-out ---
+- launchApp:
+    clearState: true
+- assertVisible: "FindIt MM"
+- assertVisible: "Sign in"
+
+# --- Login via email OTP ---
+- tapOn: "you@example.com"
+- inputText: ${MAESTRO_EMAIL}
+- tapOn: "Send code"
+- extendedWaitUntil:
+    visible: "Enter code"
+    timeout: 15000
+- tapOn: "123456"
+- inputText: ${MAESTRO_OTP}
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Verify & continue"
+- extendedWaitUntil:
+    visible: "Find a business"
+    timeout: 20000
+
+# --- Open a seeded business (same selector strategy as 01) ---
+- tapOn: "Search by service or business name"
+- inputText: "House"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: ".+ House.*"
+    timeout: 15000
+- tapOn:
+    text: ".+ House.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Reviews"
+    timeout: 15000
+
+# --- Post a review so a "Report this review" target is guaranteed ---
+- scrollUntilVisible:
+    element:
+      text: "Write review"
+    direction: DOWN
+- tapOn: "Write review"
+- assertVisible: "Your rating"
+- tapOn:
+    text: "★"
+    index: 0                        # 1-star — the kind that gets reported
+    below: "Your rating"
+# Regex-safe form of the placeholder "What was the experience like?"
+- tapOn: "What was the experience like.*"
+- inputText: "Maestro E2E moderation seed review."
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      text: "Post review"
+    direction: DOWN
+- tapOn: "Post review"
+- extendedWaitUntil:
+    visible: "Review posted"
+    timeout: 15000
+- tapOn: "OK"
+
+# --- Refresh detail and report the newest review ---
+- swipe:
+    direction: DOWN
+- swipe:
+    direction: DOWN                 # at top: pull-to-refresh
+- waitForAnimationToEnd:
+    timeout: 5000
+- scrollUntilVisible:
+    element:
+      text: "Maestro E2E moderation seed review."
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    text: "Report this review"
+    index: 0                        # link on the newest (our) ReviewCard
+
+# --- Fill the report form (modal) ---
+- extendedWaitUntil:
+    visible: "Report review"        # modal nav title + form heading
+    timeout: 10000
+- assertVisible: "Reason"
+- tapOn: "Inappropriate or offensive"
+- tapOn: "Help moderators understand what's wrong"
+- inputText: "Maestro E2E test report - please ignore."
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      text: "Submit report"
+    direction: DOWN
+- tapOn: "Submit report"
+
+# --- Assert the confirmation ---
+- extendedWaitUntil:
+    visible: "Report submitted"
+    timeout: 15000
+- assertVisible: "Thanks — our moderators will review this."
+- tapOn: "OK"
+# Back on the business detail screen.
+- assertVisible: "Reviews"
+- takeScreenshot: 03-report-submitted
+
+# Admin hides the review + "review disappears from the app" assertion:
+# covered by the API integration suite (see header).
