@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Inject, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import type { InviteAdminResponse, OkResponse } from "@findit-mm/types";
 import { eq } from "drizzle-orm";
 import { AuthenticatedUser, CurrentUser } from "../../common/decorators/current-user.decorator";
 import { DATABASE, Database } from "../../database/database.module";
@@ -54,7 +55,7 @@ export class AdminController {
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: ResolveReportDto,
-  ) {
+  ): Promise<OkResponse> {
     await this.reportService.resolve(id, user.id, dto.action);
     return { ok: true };
   }
@@ -64,7 +65,7 @@ export class AdminController {
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: ResolveClaimDto,
-  ) {
+  ): Promise<OkResponse> {
     await this.claimService.resolve(id, user.id, dto.action, dto.rejectionReason);
     return { ok: true };
   }
@@ -74,7 +75,7 @@ export class AdminController {
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: HideReviewDto,
-  ) {
+  ): Promise<OkResponse> {
     await this.reviewService.hide(id, user.id, dto.reason);
     return { ok: true };
   }
@@ -84,7 +85,7 @@ export class AdminController {
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: HideResponseDto,
-  ) {
+  ): Promise<OkResponse> {
     await this.reviewService.hideResponse(id, user.id, dto.reason);
     return { ok: true };
   }
@@ -200,7 +201,10 @@ export class AdminController {
   }
 
   @Post("admins/invite")
-  async inviteAdmin(@CurrentUser() user: AuthenticatedUser, @Body() dto: InviteAdminDto) {
+  async inviteAdmin(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: InviteAdminDto,
+  ): Promise<InviteAdminResponse> {
     const [existing] = await this.db.select().from(users).where(eq(users.email, dto.email)).limit(1);
     let created;
     if (existing) {

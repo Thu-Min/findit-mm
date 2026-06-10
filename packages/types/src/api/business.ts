@@ -1,28 +1,37 @@
-import type { Business, BusinessClaim, Category, Review, Service, Township, User } from "../entities/index.js";
+import type { PaginatedResult } from "../common.js";
+import type {
+  Business,
+  BusinessClaim,
+  BusinessDetail,
+  BusinessOwnerResponse,
+  ReviewWithUserAndResponse,
+} from "../entities/index.js";
 
-export interface MyBusinessesResponse {
-  businesses: (Pick<Business, "id" | "name" | "averageRating" | "reviewCount" | "status"> & {
-    township: Pick<Township, "id" | "name">;
-  })[];
+/** GET /api/business/my-businesses — response (full detail per owned business) */
+export type MyBusinessesResponse = BusinessDetail[];
+
+/**
+ * Dashboard metrics. Unlike the `Business.averageRating` string column,
+ * `metrics.averageRating` is converted to a number by the controller.
+ * `responseRate` is a 0..1 fraction rounded to 2 decimals.
+ */
+export interface BusinessDashboardMetrics {
+  averageRating: number;
+  totalReviews: number;
+  responseRate: number;
 }
 
+/** GET /api/business/businesses/:businessId/dashboard — response */
 export interface BusinessDashboardResponse {
-  business: Business & {
-    township: Township;
-    categories: Category[];
-    services: Service[];
-  };
-  recentReviews: (Review & {
-    user: Pick<User, "id" | "name" | "profilePictureUrl">;
-    response: { text: string; createdAt: string } | null;
-  })[];
-  metrics: {
-    totalReviews: number;
-    averageRating: number;
-    responseRate: number;
-  };
+  business: BusinessDetail;
+  metrics: BusinessDashboardMetrics;
+  recentReviews: ReviewWithUserAndResponse[];
 }
 
+/** GET /api/business/businesses/:businessId/reviews — response */
+export type BusinessReviewsResponse = PaginatedResult<ReviewWithUserAndResponse>;
+
+/** POST /api/business/businesses/:businessId/update — body */
 export interface UpdateBusinessRequest {
   name?: string;
   description?: string;
@@ -34,18 +43,31 @@ export interface UpdateBusinessRequest {
   serviceIds?: string[];
 }
 
+/** POST /api/business/businesses/:businessId/update — response */
+export type UpdateBusinessResponse = BusinessDetail;
+
+/** POST /api/business/reviews/:reviewId/respond — body */
 export interface RespondToReviewRequest {
   text: string;
 }
 
+/** POST /api/business/reviews/:reviewId/respond — response (created/updated response row) */
+export type RespondToReviewResponse = BusinessOwnerResponse;
+
+/** POST /api/business/claims — body */
 export interface SubmitClaimRequest {
   businessId: string;
   evidenceText: string;
   evidenceUrl?: string;
 }
 
-export interface ClaimStatusResponse {
-  claims: (BusinessClaim & {
-    business: Pick<Business, "id" | "name">;
-  })[];
-}
+/** POST /api/business/claims — response (the created claim row) */
+export type SubmitClaimResponse = BusinessClaim;
+
+/** A claim with the business it targets. */
+export type ClaimWithBusiness = BusinessClaim & {
+  business: Pick<Business, "id" | "name">;
+};
+
+/** GET /api/business/claims — response (plain array of the caller's claims) */
+export type ClaimStatusResponse = ClaimWithBusiness[];

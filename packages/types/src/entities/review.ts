@@ -1,3 +1,11 @@
+import type { UserSummary } from "./user.js";
+
+export const ReviewStatus = {
+  ACTIVE: "ACTIVE",
+  HIDDEN: "HIDDEN",
+} as const;
+export type ReviewStatus = (typeof ReviewStatus)[keyof typeof ReviewStatus];
+
 export interface Review {
   id: string;
   userId: string;
@@ -12,11 +20,6 @@ export interface Review {
   updatedAt: string;
 }
 
-export enum ReviewStatus {
-  ACTIVE = "ACTIVE",
-  HIDDEN = "HIDDEN",
-}
-
 export interface BusinessOwnerResponse {
   id: string;
   reviewId: string;
@@ -28,6 +31,40 @@ export interface BusinessOwnerResponse {
   createdAt: string;
   updatedAt: string;
 }
+
+/**
+ * Review list item as returned by `ReviewService.listByBusiness`:
+ * the review row plus its author and the owner response (null when absent —
+ * or when the response is hidden and the caller is not an admin).
+ * Admin listings (`includeHidden`) use the same shape but may contain
+ * HIDDEN reviews/responses with `hiddenBy`/`hiddenAt` populated.
+ */
+export type ReviewWithUserAndResponse = Review & {
+  user: UserSummary;
+  response: BusinessOwnerResponse | null;
+};
+
+export const ReportTargetType = {
+  BUSINESS: "BUSINESS",
+  REVIEW: "REVIEW",
+} as const;
+export type ReportTargetType = (typeof ReportTargetType)[keyof typeof ReportTargetType];
+
+export const ReportReason = {
+  SPAM: "SPAM",
+  INAPPROPRIATE: "INAPPROPRIATE",
+  FAKE: "FAKE",
+  OTHER: "OTHER",
+} as const;
+export type ReportReason = (typeof ReportReason)[keyof typeof ReportReason];
+
+export const ReportStatus = {
+  PENDING: "PENDING",
+  REVIEWED: "REVIEWED",
+  RESOLVED: "RESOLVED",
+  DISMISSED: "DISMISSED",
+} as const;
+export type ReportStatus = (typeof ReportStatus)[keyof typeof ReportStatus];
 
 export interface Report {
   id: string;
@@ -44,24 +81,12 @@ export interface Report {
   updatedAt: string;
 }
 
-export enum ReportTargetType {
-  BUSINESS = "BUSINESS",
-  REVIEW = "REVIEW",
-}
-
-export enum ReportReason {
-  SPAM = "SPAM",
-  INAPPROPRIATE = "INAPPROPRIATE",
-  FAKE = "FAKE",
-  OTHER = "OTHER",
-}
-
-export enum ReportStatus {
-  PENDING = "PENDING",
-  REVIEWED = "REVIEWED",
-  RESOLVED = "RESOLVED",
-  DISMISSED = "DISMISSED",
-}
+export const ClaimStatus = {
+  PENDING: "PENDING",
+  APPROVED: "APPROVED",
+  REJECTED: "REJECTED",
+} as const;
+export type ClaimStatus = (typeof ClaimStatus)[keyof typeof ClaimStatus];
 
 export interface BusinessClaim {
   id: string;
@@ -77,11 +102,18 @@ export interface BusinessClaim {
   updatedAt: string;
 }
 
-export enum ClaimStatus {
-  PENDING = "PENDING",
-  APPROVED = "APPROVED",
-  REJECTED = "REJECTED",
-}
+export const AuditTargetType = {
+  BUSINESS: "BUSINESS",
+  REVIEW: "REVIEW",
+  REPORT: "REPORT",
+  CLAIM: "CLAIM",
+  USER: "USER",
+  SERVICE: "SERVICE",
+  CATEGORY: "CATEGORY",
+  CITY: "CITY",
+  TOWNSHIP: "TOWNSHIP",
+} as const;
+export type AuditTargetType = (typeof AuditTargetType)[keyof typeof AuditTargetType];
 
 export interface AuditLog {
   id: string;
@@ -89,18 +121,7 @@ export interface AuditLog {
   action: string;
   targetType: AuditTargetType;
   targetId: string;
-  details: Record<string, unknown> | null;
+  /** jsonb column — arbitrary JSON payload, narrow on the client. */
+  details: unknown;
   createdAt: string;
-}
-
-export enum AuditTargetType {
-  BUSINESS = "BUSINESS",
-  REVIEW = "REVIEW",
-  REPORT = "REPORT",
-  CLAIM = "CLAIM",
-  USER = "USER",
-  SERVICE = "SERVICE",
-  CATEGORY = "CATEGORY",
-  CITY = "CITY",
-  TOWNSHIP = "TOWNSHIP",
 }
