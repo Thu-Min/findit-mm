@@ -58,12 +58,19 @@ services:
       NODE_ENV: production
       PORT: "3001"
       HOSTNAME: 0.0.0.0
-      NEXT_PUBLIC_API_URL: http://localhost:3000
+      # Consumed server-side inside the container (BFF proxy), so it must
+      # resolve over the compose network, not the host loopback.
+      NEXT_PUBLIC_API_URL: http://api:3000
     ports:
       - "3001:3001"
     depends_on:
       api:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3001/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   business:
     build:
@@ -74,12 +81,18 @@ services:
       NODE_ENV: production
       PORT: "3002"
       HOSTNAME: 0.0.0.0
-      NEXT_PUBLIC_API_URL: http://localhost:3000
+      # Same as admin: server-side proxy target on the compose network.
+      NEXT_PUBLIC_API_URL: http://api:3000
     ports:
       - "3002:3002"
     depends_on:
       api:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3002/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   postgres-data:
