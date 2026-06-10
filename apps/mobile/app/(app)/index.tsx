@@ -16,38 +16,17 @@ import { BusinessCard, type BusinessCardData } from "@/components/BusinessCard";
 import { Empty, ErrorView, Loading } from "@/components/StateView";
 import { api, ApiError } from "@/lib/api";
 import { colors, spacing, typography } from "@/theme";
-
-interface Category {
-  id: string;
-  name: string;
-}
-
-interface City {
-  id: string;
-  name: string;
-}
-
-interface Township {
-  id: string;
-  name: string;
-  cityId: string;
-}
-
-interface SearchResultItem {
-  id: string;
-  name: string;
-  address: string;
-  profilePictureUrl: string | null;
-  averageRating: number | string;
-  reviewCount: number;
-  township?: Township | null;
-  businessCategories?: { category: Category }[];
-}
-
-interface SearchResponse {
-  results: SearchResultItem[];
-  total: number;
-}
+import type {
+  Category,
+  City,
+  ListCategoriesResponse,
+  ListCitiesResponse,
+  ListTownshipsResponse,
+  SearchRequest,
+  SearchResponse,
+  SearchResult,
+  Township,
+} from "@findit-mm/types";
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -61,7 +40,7 @@ export default function HomeScreen() {
   const [townships, setTownships] = useState<Township[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
 
-  const [results, setResults] = useState<SearchResultItem[]>([]);
+  const [results, setResults] = useState<SearchResult[]>([]);
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -70,8 +49,8 @@ export default function HomeScreen() {
     (async () => {
       try {
         const [cityRows, categoryRows] = await Promise.all([
-          api.get<City[]>("/user/cities"),
-          api.get<Category[]>("/user/categories"),
+          api.get<ListCitiesResponse>("/user/cities"),
+          api.get<ListCategoriesResponse>("/user/categories"),
         ]);
         setCities(cityRows);
         setCategories(categoryRows);
@@ -90,7 +69,7 @@ export default function HomeScreen() {
     let cancelled = false;
     (async () => {
       try {
-        const rows = await api.get<Township[]>("/user/townships", { cityId });
+        const rows = await api.get<ListTownshipsResponse>("/user/townships", { cityId });
         if (!cancelled) setTownships(rows);
       } catch {
         if (!cancelled) setTownships([]);
@@ -110,7 +89,7 @@ export default function HomeScreen() {
         townshipId,
         categoryId,
         q: committedQuery || undefined,
-      });
+      } satisfies SearchRequest);
       setResults(data.results);
       setStatus("success");
     } catch (err) {

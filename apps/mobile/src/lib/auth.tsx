@@ -1,21 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import type {
+  AuthSessionUser,
+  AuthTokenResponse,
+  ProfileResponse,
+  RefreshTokenRequest,
+  RequestOtpRequest,
+  RequestOtpResponse,
+  VerifyOtpRequest,
+} from "@findit-mm/types";
 import { api, setUnauthorizedHandler } from "./api";
 import { tokenStorage } from "./storage";
 
-export interface AuthUser {
-  id: string;
-  name: string;
-  email: string;
-  profilePictureUrl: string | null;
-  emailVerified: boolean;
-  role: "USER" | "ADMIN";
-}
-
-interface VerifyOtpResponse {
-  accessToken: string;
-  refreshToken: string;
-  user: AuthUser;
-}
+export type AuthUser = AuthSessionUser;
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -51,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       try {
-        const profile = await api.get<AuthUser>("/user/profile");
+        const profile = await api.get<ProfileResponse>("/user/profile");
         if (!cancelled) {
           setUser(profile);
           setStatus("authenticated");
@@ -69,11 +65,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const requestOtp = useCallback(async (email: string) => {
-    await api.post("/auth/request-otp", { email }, false);
+    await api.post<RequestOtpResponse>("/auth/request-otp", { email } satisfies RequestOtpRequest, false);
   }, []);
 
   const verifyOtp = useCallback(async (email: string, code: string) => {
-    const result = await api.post<VerifyOtpResponse>("/auth/verify-otp", { email, code }, false);
+    const result = await api.post<AuthTokenResponse>(
+      "/auth/verify-otp",
+      { email, code } satisfies VerifyOtpRequest,
+      false,
+    );
     await tokenStorage.set(result.accessToken, result.refreshToken);
     setUser(result.user);
     setStatus("authenticated");
@@ -83,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { refreshToken } = await tokenStorage.get();
     if (refreshToken) {
       try {
-        await api.post("/auth/logout", { refreshToken }, false);
+        await api.post("/auth/logout", { refreshToken } satisfies RefreshTokenRequest, false);
       } catch {
         // best-effort; token may already be invalid
       }
@@ -94,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshProfile = useCallback(async () => {
-    const profile = await api.get<AuthUser>("/user/profile");
+    const profile = await api.get<ProfileResponse>("/user/profile");
     setUser(profile);
   }, []);
 

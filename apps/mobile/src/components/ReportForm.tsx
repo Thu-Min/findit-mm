@@ -5,15 +5,18 @@ import { TextField } from "./TextField";
 import { PrimaryButton } from "./PrimaryButton";
 import { api, ApiError } from "@/lib/api";
 import { colors, radius, spacing, typography } from "@/theme";
+import {
+  ReportReason,
+  type CreateReportRequest,
+  type CreateReportResponse,
+} from "@findit-mm/types";
 
-const REASONS = [
-  { value: "SPAM", label: "Spam" },
-  { value: "INAPPROPRIATE", label: "Inappropriate or offensive" },
-  { value: "FAKE", label: "Fake or misleading" },
-  { value: "OTHER", label: "Other" },
-] as const;
-
-type Reason = (typeof REASONS)[number]["value"];
+const REASONS: { value: ReportReason; label: string }[] = [
+  { value: ReportReason.SPAM, label: "Spam" },
+  { value: ReportReason.INAPPROPRIATE, label: "Inappropriate or offensive" },
+  { value: ReportReason.FAKE, label: "Fake or misleading" },
+  { value: ReportReason.OTHER, label: "Other" },
+];
 
 interface ReportFormProps {
   endpoint: string;
@@ -22,7 +25,7 @@ interface ReportFormProps {
 }
 
 export function ReportForm({ endpoint, targetLabel, onDone }: ReportFormProps) {
-  const [reason, setReason] = useState<Reason | null>(null);
+  const [reason, setReason] = useState<ReportReason | null>(null);
   const [description, setDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,10 +38,10 @@ export function ReportForm({ endpoint, targetLabel, onDone }: ReportFormProps) {
     }
     setSubmitting(true);
     try {
-      await api.post(endpoint, {
+      await api.post<CreateReportResponse>(endpoint, {
         reason,
         description: description.trim() || undefined,
-      });
+      } satisfies CreateReportRequest);
       Alert.alert(
         "Report submitted",
         "Thanks — our moderators will review this.",

@@ -8,34 +8,29 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@find
 import { Input } from "@findit-mm/ui/input";
 import { Label } from "@findit-mm/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@findit-mm/ui/table";
-
-interface City {
-  id: string;
-  name: string;
-}
-
-interface Township {
-  id: string;
-  name: string;
-  cityId: string;
-}
+import type {
+  CreateTownshipRequest,
+  ListCitiesResponse,
+  ListTownshipsResponse,
+} from "@findit-mm/types";
 
 export default function TownshipsPage() {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [cityId, setCityId] = useState("");
 
-  const citiesQuery = useQuery<City[]>({
+  const citiesQuery = useQuery<ListCitiesResponse>({
     queryKey: ["cities"],
     queryFn: () => apiClient.get("/user/cities"),
   });
-  const townshipsQuery = useQuery<Township[]>({
+  const townshipsQuery = useQuery<ListTownshipsResponse>({
     queryKey: ["townships"],
     queryFn: () => apiClient.get("/user/townships"),
   });
 
   const createMutation = useMutation({
-    mutationFn: () => apiClient.post("/admin/townships", { name: name.trim(), cityId }),
+    mutationFn: () =>
+      apiClient.post("/admin/townships", { name: name.trim(), cityId } satisfies CreateTownshipRequest),
     onSuccess: () => {
       setName("");
       queryClient.invalidateQueries({ queryKey: ["townships"] });

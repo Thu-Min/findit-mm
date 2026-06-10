@@ -5,14 +5,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Building2, Gavel, ListTree } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { Card, CardContent, CardHeader, CardTitle } from "@findit-mm/ui/card";
-
-interface ModerationQueue {
-  pendingReports: unknown[];
-  pendingClaims: unknown[];
-}
+import type { ModerationQueueResponse } from "@findit-mm/types";
 
 export default function DashboardHome() {
-  const { data, isLoading } = useQuery<ModerationQueue>({
+  const { data, isLoading } = useQuery<ModerationQueueResponse>({
     queryKey: ["moderation-queue"],
     queryFn: () => apiClient.get("/admin/moderation/queue"),
   });

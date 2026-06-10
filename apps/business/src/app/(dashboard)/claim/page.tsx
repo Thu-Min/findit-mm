@@ -3,6 +3,12 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import type {
+  SearchResponse,
+  SearchResult,
+  SubmitClaimRequest,
+  SubmitClaimResponse,
+} from "@findit-mm/types";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@findit-mm/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@findit-mm/ui/card";
@@ -10,23 +16,14 @@ import { Input } from "@findit-mm/ui/input";
 import { Label } from "@findit-mm/ui/label";
 import { Textarea } from "@findit-mm/ui/textarea";
 
-interface SearchHit {
-  id: string;
-  name: string;
-  address: string;
-  township: { id: string; name: string };
-  averageRating: string | number;
-  reviewCount: number;
-}
-
 export default function ClaimPage() {
   const router = useRouter();
   const [q, setQ] = useState("");
-  const [selected, setSelected] = useState<SearchHit | null>(null);
+  const [selected, setSelected] = useState<SearchResult | null>(null);
   const [evidenceText, setEvidenceText] = useState("");
   const [evidenceUrl, setEvidenceUrl] = useState("");
 
-  const searchQuery = useQuery<{ results: SearchHit[] }>({
+  const searchQuery = useQuery<SearchResponse>({
     queryKey: ["business-search", q],
     queryFn: () => apiClient.get(`/user/search?q=${encodeURIComponent(q)}&limit=20`),
     enabled: q.trim().length >= 2,
@@ -34,11 +31,11 @@ export default function ClaimPage() {
 
   const claimMutation = useMutation({
     mutationFn: () =>
-      apiClient.post("/business/claims", {
+      apiClient.post<SubmitClaimResponse>("/business/claims", {
         businessId: selected!.id,
         evidenceText,
         evidenceUrl: evidenceUrl || undefined,
-      }),
+      } satisfies SubmitClaimRequest),
     onSuccess: () => router.push("/claims"),
   });
 

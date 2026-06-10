@@ -3,40 +3,35 @@
 import { use, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import type {
+  BusinessDashboardResponse,
+  ListCategoriesResponse,
+  ListServicesResponse,
+  UpdateBusinessRequest,
+  UpdateBusinessResponse,
+} from "@findit-mm/types";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@findit-mm/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@findit-mm/ui/card";
 import { Input } from "@findit-mm/ui/input";
 import { Label } from "@findit-mm/ui/label";
 import { Textarea } from "@findit-mm/ui/textarea";
-import { MultiSelect, Option } from "@findit-mm/ui/multi-select";
-
-interface BusinessDetail {
-  id: string;
-  name: string;
-  description: string | null;
-  email: string | null;
-  phone: string | null;
-  address: string;
-  profilePictureUrl: string | null;
-  businessCategories: Array<{ category: { id: string; name: string } }>;
-  businessServices: Array<{ service: { id: string; name: string } }>;
-}
+import { MultiSelect } from "@findit-mm/ui/multi-select";
 
 export default function EditBusinessPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  const detailQuery = useQuery<{ business: BusinessDetail }>({
+  const detailQuery = useQuery<BusinessDashboardResponse>({
     queryKey: ["business-dashboard", id],
     queryFn: () => apiClient.get(`/business/businesses/${id}/dashboard`),
   });
-  const categoriesQuery = useQuery<Option[]>({
+  const categoriesQuery = useQuery<ListCategoriesResponse>({
     queryKey: ["categories"],
     queryFn: () => apiClient.get("/user/categories"),
   });
-  const servicesQuery = useQuery<Option[]>({
+  const servicesQuery = useQuery<ListServicesResponse>({
     queryKey: ["services"],
     queryFn: () => apiClient.get("/user/services"),
   });
@@ -69,7 +64,7 @@ export default function EditBusinessPage({ params }: { params: Promise<{ id: str
 
   const mutation = useMutation({
     mutationFn: () =>
-      apiClient.post(`/business/businesses/${id}/update`, {
+      apiClient.post<UpdateBusinessResponse>(`/business/businesses/${id}/update`, {
         name: form.name,
         description: form.description || undefined,
         email: form.email || undefined,
@@ -78,7 +73,7 @@ export default function EditBusinessPage({ params }: { params: Promise<{ id: str
         profilePictureUrl: form.profilePictureUrl || undefined,
         categoryIds,
         serviceIds,
-      }),
+      } satisfies UpdateBusinessRequest),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["business-dashboard", id] });
       router.push(`/businesses/${id}`);

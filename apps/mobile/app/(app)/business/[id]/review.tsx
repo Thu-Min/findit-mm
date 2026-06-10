@@ -8,6 +8,7 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { colors, spacing, typography } from "@/theme";
+import type { CreateReviewRequest, CreateReviewResponse } from "@findit-mm/types";
 
 export default function WriteReviewScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -47,10 +48,10 @@ export default function WriteReviewScreen() {
 
     setSubmitting(true);
     try {
-      await api.post(`/user/businesses/${id}/review`, {
+      await api.post<CreateReviewResponse>(`/user/businesses/${id}/review`, {
         rating,
         text: text.trim(),
-      });
+      } satisfies CreateReviewRequest);
       Alert.alert("Review posted", "Thanks for sharing your experience.", [
         { text: "OK", onPress: () => router.back() },
       ]);

@@ -4,6 +4,12 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Star } from "lucide-react";
+import type {
+  BusinessDashboardMetrics,
+  BusinessDashboardResponse,
+  BusinessDetail,
+  BusinessStatus,
+} from "@findit-mm/types";
 import { apiClient } from "@/lib/api-client";
 import { Badge } from "@findit-mm/ui/badge";
 import { Button } from "@findit-mm/ui/button";
@@ -11,40 +17,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@find
 import { cn } from "@findit-mm/ui/cn";
 import { ReviewsTab } from "./reviews-tab";
 
-interface BusinessDetail {
-  id: string;
-  name: string;
-  description: string | null;
-  address: string;
-  phone: string | null;
-  email: string | null;
-  status: "ACTIVE" | "SUSPENDED" | "REMOVED";
-  averageRating: string | number;
-  reviewCount: number;
-  township: { id: string; name: string };
-  businessCategories: Array<{ category: { id: string; name: string } }>;
-  businessServices: Array<{ service: { id: string; name: string } }>;
-}
-
-interface DashboardMetrics {
-  averageRating: number;
-  totalReviews: number;
-  responseRate: number;
-}
-
-interface DashboardResponse {
-  business: BusinessDetail;
-  metrics: DashboardMetrics;
-  recentReviews: unknown[];
-}
-
 type Tab = "overview" | "reviews" | "settings";
 
 export default function BusinessDashboardPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [tab, setTab] = useState<Tab>("overview");
 
-  const query = useQuery<DashboardResponse>({
+  const query = useQuery<BusinessDashboardResponse>({
     queryKey: ["business-dashboard", id],
     queryFn: () => apiClient.get(`/business/businesses/${id}/dashboard`),
   });
@@ -102,7 +81,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
   );
 }
 
-function OverviewTab({ business, metrics }: { business: BusinessDetail; metrics: DashboardMetrics }) {
+function OverviewTab({ business, metrics }: { business: BusinessDetail; metrics: BusinessDashboardMetrics }) {
   return (
     <div className="grid gap-4 md:grid-cols-3">
       <Card>
@@ -203,7 +182,7 @@ function SettingsTab({ businessId }: { businessId: string }) {
   );
 }
 
-function StatusBadge({ status }: { status: "ACTIVE" | "SUSPENDED" | "REMOVED" }) {
+function StatusBadge({ status }: { status: BusinessStatus }) {
   if (status === "ACTIVE") return <Badge variant="success">Active</Badge>;
   if (status === "SUSPENDED") return <Badge variant="warning">Suspended</Badge>;
   return <Badge variant="danger">Removed</Badge>;

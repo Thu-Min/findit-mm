@@ -12,37 +12,18 @@ import {
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Screen } from "@/components/Screen";
 import { Stars } from "@/components/Stars";
-import { ReviewCard, type ReviewCardData } from "@/components/ReviewCard";
+import { ReviewCard } from "@/components/ReviewCard";
 import { Empty, ErrorView, Loading } from "@/components/StateView";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { api, ApiError } from "@/lib/api";
 import { formatRating, formatPlural } from "@/lib/format";
 import { colors, radius, spacing, typography } from "@/theme";
-
-interface DetailResponse {
-  business: {
-    id: string;
-    name: string;
-    description: string | null;
-    email: string | null;
-    phone: string | null;
-    address: string;
-    profilePictureUrl: string | null;
-    isVerified: boolean;
-    averageRating: number | string;
-    reviewCount: number;
-    status: "ACTIVE" | "SUSPENDED" | "REMOVED";
-    township?: { id: string; name: string; city?: { id: string; name: string } | null } | null;
-    businessCategories?: { category: { id: string; name: string } }[];
-    businessServices?: { service: { id: string; name: string } }[];
-  };
-  recentReviews: ReviewCardData[];
-}
+import type { BusinessDetailResponse } from "@findit-mm/types";
 
 export default function BusinessDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [data, setData] = useState<DetailResponse | null>(null);
+  const [data, setData] = useState<BusinessDetailResponse | null>(null);
   const [status, setStatus] = useState<"loading" | "success" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -50,7 +31,7 @@ export default function BusinessDetailScreen() {
   const load = useCallback(async () => {
     if (!id) return;
     try {
-      const result = await api.get<DetailResponse>(`/user/businesses/${id}/detail`);
+      const result = await api.get<BusinessDetailResponse>(`/user/businesses/${id}/detail`);
       setData(result);
       setStatus("success");
     } catch (err) {

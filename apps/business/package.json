@@ -8,6 +8,7 @@
     "start": "next start --port 3002"
   },
   "dependencies": {
+    "@findit-mm/types": "workspace:*",
     "@findit-mm/ui": "workspace:*",
     "@hookform/resolvers": "^5.2.2",
     "@tanstack/react-query": "^5.99.2",

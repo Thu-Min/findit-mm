@@ -1,21 +1,14 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import type { ClaimStatus, ClaimStatusResponse } from "@findit-mm/types";
 import { apiClient } from "@/lib/api-client";
 import { Badge } from "@findit-mm/ui/badge";
 import { Card, CardContent } from "@findit-mm/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@findit-mm/ui/table";
 
-interface Claim {
-  id: string;
-  status: "PENDING" | "APPROVED" | "REJECTED";
-  rejectionReason: string | null;
-  createdAt: string;
-  business: { id: string; name: string };
-}
-
 export default function ClaimsPage() {
-  const { data, isLoading } = useQuery<Claim[]>({
+  const { data, isLoading } = useQuery<ClaimStatusResponse>({
     queryKey: ["my-claims"],
     queryFn: () => apiClient.get("/business/claims"),
   });
@@ -74,7 +67,7 @@ export default function ClaimsPage() {
   );
 }
 
-function ClaimStatusBadge({ status }: { status: "PENDING" | "APPROVED" | "REJECTED" }) {
+function ClaimStatusBadge({ status }: { status: ClaimStatus }) {
   if (status === "APPROVED") return <Badge variant="success">Approved</Badge>;
   if (status === "REJECTED") return <Badge variant="danger">Rejected</Badge>;
   return <Badge variant="warning">Pending</Badge>;

@@ -1,3 +1,5 @@
+import type { ApiErrorResponse } from "@findit-mm/types";
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -26,10 +28,11 @@ async function request<T>(
   const json = text ? JSON.parse(text) : null;
 
   if (!res.ok) {
+    const errorBody = json as Partial<ApiErrorResponse> | null;
     throw new ApiError(
       res.status,
-      (json?.error as string) ?? "UNKNOWN",
-      (json?.message as string) ?? "Request failed",
+      errorBody?.error ?? "ERROR",
+      errorBody?.message ?? "Request failed",
     );
   }
 

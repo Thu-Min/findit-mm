@@ -1,12 +1,7 @@
 import { NextResponse } from "next/server";
+import type { AuthTokenResponse } from "@findit-mm/types";
 import { callBackend } from "@/lib/api-server";
 import { clearAuthCookies, getRefreshToken, setAuthCookies } from "@/lib/auth-cookies";
-
-interface RefreshResult {
-  accessToken: string;
-  refreshToken: string;
-  user: unknown;
-}
 
 export async function POST() {
   const refreshToken = await getRefreshToken();
@@ -17,7 +12,7 @@ export async function POST() {
     );
   }
 
-  const result = await callBackend<RefreshResult>("/auth/refresh", {
+  const result = await callBackend<AuthTokenResponse>("/auth/refresh", {
     method: "POST",
     body: { refreshToken },
   });

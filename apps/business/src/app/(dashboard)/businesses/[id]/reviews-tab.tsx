@@ -3,31 +3,23 @@
 import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Star } from "lucide-react";
+import type {
+  BusinessReviewsResponse,
+  RespondToReviewRequest,
+  RespondToReviewResponse,
+  ReviewWithUserAndResponse,
+} from "@findit-mm/types";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@findit-mm/ui/button";
 import { Card, CardContent } from "@findit-mm/ui/card";
 import { Textarea } from "@findit-mm/ui/textarea";
-
-interface Review {
-  id: string;
-  rating: number;
-  text: string;
-  createdAt: string;
-  user: { id: string; name: string };
-  response: { id: string; text: string; createdAt: string } | null;
-}
-
-interface ReviewsResponse {
-  results: Review[];
-  total: number;
-}
 
 const PAGE_SIZE = 20;
 
 export function ReviewsTab({ businessId }: { businessId: string }) {
   const [offset, setOffset] = useState(0);
 
-  const query = useQuery<ReviewsResponse>({
+  const query = useQuery<BusinessReviewsResponse>({
     queryKey: ["business-reviews", businessId, offset],
     queryFn: () =>
       apiClient.get(`/business/businesses/${businessId}/reviews?limit=${PAGE_SIZE}&offset=${offset}`),
@@ -87,13 +79,16 @@ export function ReviewsTab({ businessId }: { businessId: string }) {
   );
 }
 
-function ReviewCard({ businessId, review }: { businessId: string; review: Review }) {
+function ReviewCard({ businessId, review }: { businessId: string; review: ReviewWithUserAndResponse }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(review.response?.text ?? "");
   const queryClient = useQueryClient();
 
   const mutation = useMutation({
-    mutationFn: () => apiClient.post(`/business/reviews/${review.id}/respond`, { text }),
+    mutationFn: () =>
+      apiClient.post<RespondToReviewResponse>(`/business/reviews/${review.id}/respond`, {
+        text,
+      } satisfies RespondToReviewRequest),
     onSuccess: () => {
       setEditing(false);
       queryClient.invalidateQueries({ queryKey: ["business-reviews", businessId] });

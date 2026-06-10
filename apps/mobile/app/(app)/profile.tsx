@@ -8,6 +8,7 @@ import { Loading } from "@/components/StateView";
 import { useAuth } from "@/lib/auth";
 import { api, ApiError } from "@/lib/api";
 import { colors, radius, spacing, typography } from "@/theme";
+import type { ProfileResponse, UpdateProfileRequest } from "@findit-mm/types";
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -23,11 +24,7 @@ export default function ProfileScreen() {
     let cancelled = false;
     (async () => {
       try {
-        const profile = await api.get<{
-          name: string;
-          phoneNumber: string | null;
-          profilePictureUrl: string | null;
-        }>("/user/profile");
+        const profile = await api.get<ProfileResponse>("/user/profile");
         if (cancelled) return;
         setName(profile.name);
         setPhoneNumber(profile.phoneNumber ?? "");
@@ -55,11 +52,11 @@ export default function ProfileScreen() {
     }
     setSaving(true);
     try {
-      await api.patch("/user/profile", {
+      await api.patch<ProfileResponse>("/user/profile", {
         name: name.trim(),
         phoneNumber: phoneNumber.trim() || undefined,
         profilePictureUrl: profilePictureUrl.trim() || undefined,
-      });
+      } satisfies UpdateProfileRequest);
       await refreshProfile();
       Alert.alert("Saved", "Your profile has been updated.");
     } catch (err) {

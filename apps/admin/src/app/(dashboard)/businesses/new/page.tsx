@@ -11,8 +11,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@find
 import { Input } from "@findit-mm/ui/input";
 import { Label } from "@findit-mm/ui/label";
 import { Textarea } from "@findit-mm/ui/textarea";
-import { MultiSelect, Option } from "@findit-mm/ui/multi-select";
+import { MultiSelect } from "@findit-mm/ui/multi-select";
 import { useState } from "react";
+import type {
+  CreateBusinessRequest,
+  CreateBusinessResponse,
+  ListCategoriesResponse,
+  ListServicesResponse,
+  ListTownshipsResponse,
+} from "@findit-mm/types";
 
 const schema = z.object({
   name: z.string().min(1).max(255),
@@ -31,25 +38,25 @@ export default function NewBusinessPage() {
   const [serviceIds, setServiceIds] = useState<string[]>([]);
 
   const { register, handleSubmit, formState } = useForm<Form>({ resolver: zodResolver(schema) });
-  const { data: townships } = useQuery<Option[]>({
+  const { data: townships } = useQuery<ListTownshipsResponse>({
     queryKey: ["townships"],
     queryFn: () => apiClient.get("/user/townships"),
   });
-  const { data: categories } = useQuery<Option[]>({
+  const { data: categories } = useQuery<ListCategoriesResponse>({
     queryKey: ["categories"],
     queryFn: () => apiClient.get("/user/categories"),
   });
-  const { data: services } = useQuery<Option[]>({
+  const { data: services } = useQuery<ListServicesResponse>({
     queryKey: ["services"],
     queryFn: () => apiClient.get("/user/services"),
   });
 
   const mutation = useMutation({
     mutationFn: (body: Form & { categoryIds: string[]; serviceIds: string[] }) =>
-      apiClient.post<{ id: string }>("/admin/businesses", {
+      apiClient.post<CreateBusinessResponse>("/admin/businesses", {
         ...body,
         email: body.email || undefined,
-      }),
+      } satisfies CreateBusinessRequest),
     onSuccess: (data) => router.push(`/businesses/${data.id}`),
   });
 

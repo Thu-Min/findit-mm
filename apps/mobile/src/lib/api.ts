@@ -1,3 +1,4 @@
+import type { ApiErrorResponse, AuthTokenResponse } from "@findit-mm/types";
 import { env } from "./env";
 import { tokenStorage } from "./storage";
 
@@ -21,11 +22,6 @@ interface RequestOptions {
   auth?: boolean;
 }
 
-interface AuthRefreshResponse {
-  accessToken: string;
-  refreshToken: string;
-}
-
 let onUnauthorized: (() => void) | null = null;
 export function setUnauthorizedHandler(handler: () => void): void {
   onUnauthorized = handler;
@@ -45,7 +41,7 @@ async function runRefresh(): Promise<string | null> {
         body: JSON.stringify({ refreshToken }),
       });
       if (!res.ok) return null;
-      const data = (await res.json()) as AuthRefreshResponse;
+      const data = (await res.json()) as AuthTokenResponse;
       await tokenStorage.set(data.accessToken, data.refreshToken);
       return data.accessToken;
     } catch {
@@ -105,8 +101,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const json = text ? safeJson(text) : null;
 
   if (!res.ok) {
-    const code = (json?.error as string) ?? "UNKNOWN";
-    const message = (json?.message as string) ?? `Request failed with ${res.status}`;
+    const errorBody = json as Partial<ApiErrorResponse> | null;
+    const code = errorBody?.error ?? "UNKNOWN";
+    const message = errorBody?.message ?? `Request failed with ${res.status}`;
     throw new ApiError(res.status, code, message);
   }
 

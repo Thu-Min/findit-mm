@@ -1,12 +1,14 @@
 import "server-only";
 
+import type { ApiErrorResponse } from "@findit-mm/types";
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
 export interface ApiResult<T> {
   ok: boolean;
   status: number;
   data?: T;
-  error?: { error: string; message: string; statusCode: number };
+  error?: ApiErrorResponse;
 }
 
 export async function callBackend<T>(
@@ -34,8 +36,8 @@ export async function callBackend<T>(
     return {
       ok: false,
       status: res.status,
-      error: json as ApiResult<T>["error"] ?? {
-        error: "UNKNOWN",
+      error: (json as ApiErrorResponse | null) ?? {
+        error: "ERROR",
         message: "Unknown error",
         statusCode: res.status,
       },

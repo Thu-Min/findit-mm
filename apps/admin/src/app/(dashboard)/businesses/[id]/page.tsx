@@ -10,56 +10,33 @@ import { Input } from "@findit-mm/ui/input";
 import { Label } from "@findit-mm/ui/label";
 import { Textarea } from "@findit-mm/ui/textarea";
 import { Badge } from "@findit-mm/ui/badge";
-import { MultiSelect, Option } from "@findit-mm/ui/multi-select";
-
-interface BusinessDetail {
-  id: string;
-  name: string;
-  description: string | null;
-  email: string | null;
-  phone: string | null;
-  address: string;
-  profilePictureUrl: string | null;
-  status: "ACTIVE" | "SUSPENDED" | "REMOVED";
-  isVerified: boolean;
-  township: { id: string; name: string };
-  businessCategories: Array<{ category: { id: string; name: string } }>;
-  businessServices: Array<{ service: { id: string; name: string } }>;
-}
-
-interface AdminReviewResponse {
-  id: string;
-  text: string;
-  status: "ACTIVE" | "HIDDEN";
-  hiddenAt: string | null;
-  createdAt: string;
-}
-
-interface AdminReview {
-  id: string;
-  rating: number;
-  text: string;
-  imageUrl: string | null;
-  status: "ACTIVE" | "HIDDEN";
-  hiddenAt: string | null;
-  createdAt: string;
-  user: { id: string; name: string; profilePictureUrl: string | null };
-  response: AdminReviewResponse | null;
-}
+import { MultiSelect } from "@findit-mm/ui/multi-select";
+import type {
+  AdminBusinessReviewsResponse,
+  BusinessDetailResponse,
+  BusinessStatus,
+  HideResponseRequest,
+  HideReviewRequest,
+  ListCategoriesResponse,
+  ListServicesResponse,
+  ReviewWithUserAndResponse,
+  UpdateBusinessAdminRequest,
+  VerifyBusinessRequest,
+} from "@findit-mm/types";
 
 export default function BusinessDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const queryClient = useQueryClient();
 
-  const businessQuery = useQuery<{ business: BusinessDetail }>({
+  const businessQuery = useQuery<BusinessDetailResponse>({
     queryKey: ["business-detail", id],
     queryFn: () => apiClient.get(`/user/businesses/${id}/detail`),
   });
-  const categoriesQuery = useQuery<Option[]>({
+  const categoriesQuery = useQuery<ListCategoriesResponse>({
     queryKey: ["categories"],
     queryFn: () => apiClient.get("/user/categories"),
   });
-  const servicesQuery = useQuery<Option[]>({
+  const servicesQuery = useQuery<ListServicesResponse>({
     queryKey: ["services"],
     queryFn: () => apiClient.get("/user/services"),
   });
@@ -101,22 +78,22 @@ export default function BusinessDetailPage({ params }: { params: Promise<{ id: s
         profilePictureUrl: form.profilePictureUrl || undefined,
         categoryIds,
         serviceIds,
-      }),
+      } satisfies UpdateBusinessAdminRequest),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["business-detail", id] }),
   });
 
   const statusMutation = useMutation({
-    mutationFn: (status: "ACTIVE" | "SUSPENDED" | "REMOVED") =>
-      apiClient.post(`/admin/businesses/${id}/update`, { status }),
+    mutationFn: (status: BusinessStatus) =>
+      apiClient.post(`/admin/businesses/${id}/update`, { status } satisfies UpdateBusinessAdminRequest),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["business-detail", id] }),
   });
 
   const verifyMutation = useMutation({
     mutationFn: (isVerified: boolean) =>
-      apiClient.patch(`/admin/businesses/${id}/verify`, { isVerified }),
+      apiClient.patch(`/admin/businesses/${id}/verify`, { isVerified } satisfies VerifyBusinessRequest),
     onMutate: async (isVerified) => {
       await queryClient.cancelQueries({ queryKey: ["business-detail", id] });
-      const previous = queryClient.getQueryData<{ business: BusinessDetail }>(["business-detail", id]);
+      const previous = queryClient.getQueryData<BusinessDetailResponse>(["business-detail", id]);
       if (previous) {
         queryClient.setQueryData(["business-detail", id], {
           ...previous,
@@ -269,7 +246,7 @@ const REVIEWS_PAGE_SIZE = 10;
 
 function ReviewsSection({ businessId }: { businessId: string }) {
   const [offset, setOffset] = useState(0);
-  const { data, isLoading } = useQuery<{ results: AdminReview[]; total: number }>({
+  const { data, isLoading } = useQuery<AdminBusinessReviewsResponse>({
     queryKey: ["admin-business-reviews", businessId, offset],
     queryFn: () =>
       apiClient.get(`/admin/businesses/${businessId}/reviews?limit=${REVIEWS_PAGE_SIZE}&offset=${offset}`),
@@ -323,7 +300,7 @@ function ReviewsSection({ businessId }: { businessId: string }) {
   );
 }
 
-function ReviewRow({ review, businessId }: { review: AdminReview; businessId: string }) {
+function ReviewRow({ review, businessId }: { review: ReviewWithUserAndResponse; businessId: string }) {
   const queryClient = useQueryClient();
 
   function invalidate() {
@@ -347,7 +324,7 @@ function ReviewRow({ review, businessId }: { review: AdminReview; businessId: st
         <HideWithReason
           label="Hide review"
           onHide={(reason) =>
-            apiClient.post(`/admin/moderation/reviews/${review.id}/hide`, { reason })
+            apiClient.post(`/admin/moderation/reviews/${review.id}/hide`, { reason } satisfies HideReviewRequest)
           }
           onHidden={invalidate}
         />
@@ -367,7 +344,7 @@ function ReviewRow({ review, businessId }: { review: AdminReview; businessId: st
             <HideWithReason
               label="Hide response"
               onHide={(reason) =>
-                apiClient.patch(`/admin/responses/${review.response!.id}/hide`, { reason })
+                apiClient.patch(`/admin/responses/${review.response!.id}/hide`, { reason } satisfies HideResponseRequest)
               }
               onHidden={invalidate}
             />

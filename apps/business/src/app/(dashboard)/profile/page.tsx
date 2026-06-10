@@ -2,23 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ProfileResponse, UpdateProfileRequest } from "@findit-mm/types";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@findit-mm/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@findit-mm/ui/card";
 import { Input } from "@findit-mm/ui/input";
 import { Label } from "@findit-mm/ui/label";
 
-interface Profile {
-  id: string;
-  name: string;
-  email: string;
-  phoneNumber: string | null;
-  profilePictureUrl: string | null;
-}
-
 export default function ProfilePage() {
   const queryClient = useQueryClient();
-  const profileQuery = useQuery<Profile>({
+  const profileQuery = useQuery<ProfileResponse>({
     queryKey: ["profile"],
     queryFn: () => apiClient.get("/business/profile"),
   });
@@ -38,11 +31,11 @@ export default function ProfilePage() {
 
   const mutation = useMutation({
     mutationFn: () =>
-      apiClient.patch("/business/profile", {
+      apiClient.patch<ProfileResponse>("/business/profile", {
         name: form.name,
         phoneNumber: form.phoneNumber || undefined,
         profilePictureUrl: form.profilePictureUrl || undefined,
-      }),
+      } satisfies UpdateProfileRequest),
     onSuccess: () => {
       setSaved(true);
       queryClient.invalidateQueries({ queryKey: ["profile"] });

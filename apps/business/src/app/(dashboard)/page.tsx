@@ -3,41 +3,25 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { FilePlus } from "lucide-react";
+import type { BusinessStatus, ClaimStatusResponse, MyBusinessesResponse } from "@findit-mm/types";
+import { ClaimStatus } from "@findit-mm/types";
 import { apiClient } from "@/lib/api-client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@findit-mm/ui/card";
 import { Badge } from "@findit-mm/ui/badge";
 import { Button } from "@findit-mm/ui/button";
 
-interface MyBusiness {
-  id: string;
-  name: string;
-  address: string;
-  status: "ACTIVE" | "SUSPENDED" | "REMOVED";
-  averageRating: string | number;
-  reviewCount: number;
-  township: { id: string; name: string };
-}
-
-interface Claim {
-  id: string;
-  status: "PENDING" | "APPROVED" | "REJECTED";
-  rejectionReason: string | null;
-  business: { id: string; name: string };
-  createdAt: string;
-}
-
 export default function MyBusinessesPage() {
-  const businessesQuery = useQuery<MyBusiness[]>({
+  const businessesQuery = useQuery<MyBusinessesResponse>({
     queryKey: ["my-businesses"],
     queryFn: () => apiClient.get("/business/my-businesses"),
   });
 
-  const claimsQuery = useQuery<Claim[]>({
+  const claimsQuery = useQuery<ClaimStatusResponse>({
     queryKey: ["my-claims"],
     queryFn: () => apiClient.get("/business/claims"),
   });
 
-  const pendingClaims = claimsQuery.data?.filter((c) => c.status === "PENDING") ?? [];
+  const pendingClaims = claimsQuery.data?.filter((c) => c.status === ClaimStatus.PENDING) ?? [];
 
   return (
     <div className="space-y-6">
@@ -130,7 +114,7 @@ export default function MyBusinessesPage() {
   );
 }
 
-function StatusBadge({ status }: { status: "ACTIVE" | "SUSPENDED" | "REMOVED" }) {
+function StatusBadge({ status }: { status: BusinessStatus }) {
   if (status === "ACTIVE") return <Badge variant="success">Active</Badge>;
   if (status === "SUSPENDED") return <Badge variant="warning">Suspended</Badge>;
   return <Badge variant="danger">Removed</Badge>;

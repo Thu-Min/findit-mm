@@ -7,22 +7,13 @@ import { Badge } from "@findit-mm/ui/badge";
 import { Button } from "@findit-mm/ui/button";
 import { Card, CardContent } from "@findit-mm/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@findit-mm/ui/table";
-
-interface AuditEntry {
-  id: string;
-  action: string;
-  targetType: string;
-  targetId: string;
-  details: Record<string, unknown> | null;
-  createdAt: string;
-  actor: { id: string; name: string };
-}
+import type { AuditLogResponse } from "@findit-mm/types";
 
 const PAGE_SIZE = 50;
 
 export default function AuditLogPage() {
   const [page, setPage] = useState(0);
-  const { data, isLoading } = useQuery<AuditEntry[]>({
+  const { data, isLoading } = useQuery<AuditLogResponse>({
     queryKey: ["audit-log", page],
     queryFn: () => apiClient.get(`/admin/audit-log?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`),
   });

@@ -10,20 +10,7 @@ import { Button } from "@findit-mm/ui/button";
 import { Input } from "@findit-mm/ui/input";
 import { cn } from "@findit-mm/ui/cn";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@findit-mm/ui/table";
-
-type BusinessStatus = "ACTIVE" | "SUSPENDED" | "REMOVED";
-
-interface BusinessResult {
-  id: string;
-  name: string;
-  address: string;
-  status: BusinessStatus;
-  isVerified: boolean;
-  averageRating: string | number;
-  reviewCount: number;
-  township: { id: string; name: string; city: { id: string; name: string } };
-  businessCategories?: Array<{ category: { id: string; name: string } }>;
-}
+import type { AdminBusinessListResponse, BusinessStatus } from "@findit-mm/types";
 
 const PAGE_SIZE = 20;
 
@@ -53,7 +40,7 @@ export default function BusinessesPage() {
   if (status) params.set("status", status);
   if (q) params.set("q", q);
 
-  const { data, isLoading } = useQuery<{ results: BusinessResult[]; total: number }>({
+  const { data, isLoading } = useQuery<AdminBusinessListResponse>({
     queryKey: ["admin-businesses", { status, q, offset }],
     queryFn: () => apiClient.get(`/admin/businesses?${params.toString()}`),
   });

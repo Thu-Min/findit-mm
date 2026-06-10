@@ -7,6 +7,7 @@ import { Button } from "@findit-mm/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@findit-mm/ui/card";
 import { Input } from "@findit-mm/ui/input";
 import { Label } from "@findit-mm/ui/label";
+import type { InviteAdminRequest, InviteAdminResponse } from "@findit-mm/types";
 
 export default function AdminsPage() {
   const [email, setEmail] = useState("");
@@ -14,7 +15,11 @@ export default function AdminsPage() {
   const [message, setMessage] = useState<string | null>(null);
 
   const mutation = useMutation({
-    mutationFn: () => apiClient.post<{ email: string; name: string }>("/admin/admins/invite", { email, name }),
+    mutationFn: () =>
+      apiClient.post<InviteAdminResponse>(
+        "/admin/admins/invite",
+        { email, name } satisfies InviteAdminRequest,
+      ),
     onSuccess: (data) => {
       setMessage(`Invited ${data.name} <${data.email}> — they can now log in with their email.`);
       setEmail("");

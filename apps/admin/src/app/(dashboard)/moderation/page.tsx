@@ -9,30 +9,19 @@ import { Badge } from "@findit-mm/ui/badge";
 import { Textarea } from "@findit-mm/ui/textarea";
 import { Input } from "@findit-mm/ui/input";
 import { Label } from "@findit-mm/ui/label";
-
-interface PendingReport {
-  id: string;
-  targetType: "BUSINESS" | "REVIEW";
-  targetId: string;
-  reason: string;
-  description: string | null;
-  createdAt: string;
-  user: { id: string; name: string };
-}
-
-interface PendingClaim {
-  id: string;
-  evidenceText: string;
-  evidenceUrl: string | null;
-  createdAt: string;
-  user: { id: string; name: string; email: string };
-  business: { id: string; name: string };
-}
+import type {
+  HideReviewRequest,
+  ModerationQueueResponse,
+  PendingClaim,
+  ReportWithReporter,
+  ResolveClaimRequest,
+  ResolveReportRequest,
+} from "@findit-mm/types";
 
 export default function ModerationPage() {
   const queryClient = useQueryClient();
 
-  const { data, isLoading } = useQuery<{ pendingReports: PendingReport[]; pendingClaims: PendingClaim[] }>({
+  const { data, isLoading } = useQuery<ModerationQueueResponse>({
     queryKey: ["moderation-queue"],
     queryFn: () => apiClient.get("/admin/moderation/queue"),
   });
@@ -77,15 +66,19 @@ export default function ModerationPage() {
   );
 }
 
-function ReportRow({ report, onResolved }: { report: PendingReport; onResolved: () => void }) {
+function ReportRow({ report, onResolved }: { report: ReportWithReporter; onResolved: () => void }) {
   const [hideReason, setHideReason] = useState("");
   const resolveMutation = useMutation({
-    mutationFn: (action: "RESOLVED" | "DISMISSED") =>
-      apiClient.post(`/admin/moderation/reports/${report.id}/resolve`, { action }),
+    mutationFn: (action: ResolveReportRequest["action"]) =>
+      apiClient.post(`/admin/moderation/reports/${report.id}/resolve`, { action } satisfies ResolveReportRequest),
     onSuccess: onResolved,
   });
   const hideMutation = useMutation({
-    mutationFn: () => apiClient.post(`/admin/moderation/reviews/${report.targetId}/hide`, { reason: hideReason }),
+    mutationFn: () =>
+      apiClient.post(
+        `/admin/moderation/reviews/${report.targetId}/hide`,
+        { reason: hideReason } satisfies HideReviewRequest,
+      ),
     onSuccess: () => {
       resolveMutation.mutate("RESOLVED");
       setHideReason("");
@@ -134,7 +127,11 @@ function ReportRow({ report, onResolved }: { report: PendingReport; onResolved: 
 function ClaimRow({ claim, onResolved }: { claim: PendingClaim; onResolved: () => void }) {
   const [rejectionReason, setRejectionReason] = useState("");
   const approveMutation = useMutation({
-    mutationFn: () => apiClient.post(`/admin/moderation/claims/${claim.id}/resolve`, { action: "APPROVED" }),
+    mutationFn: () =>
+      apiClient.post(
+        `/admin/moderation/claims/${claim.id}/resolve`,
+        { action: "APPROVED" } satisfies ResolveClaimRequest,
+      ),
     onSuccess: onResolved,
   });
   const rejectMutation = useMutation({
@@ -142,7 +139,7 @@ function ClaimRow({ claim, onResolved }: { claim: PendingClaim; onResolved: () =
       apiClient.post(`/admin/moderation/claims/${claim.id}/resolve`, {
         action: "REJECTED",
         rejectionReason,
-      }),
+      } satisfies ResolveClaimRequest),
     onSuccess: onResolved,
   });
 
