@@ -1,5 +1,6 @@
-# Smoke test — verifies the app launches and the home screen renders.
-# This is the first test you'll run to confirm your Maestro setup works.
+# Smoke test — verifies the app launches and the login screen renders.
+# Cold launch shows splash, then redirects to /login when unauthenticated.
+# Both screens display the brand title and tagline, so this assertion is stable.
 #
 # Prerequisites:
 #   1. iOS Simulator or Android Emulator is running
@@ -17,3 +18,5 @@ appId: com.finditm.app
 - launchApp
 - assertVisible: "FindIt MM"
 - assertVisible: "Discover trusted local services"
+- assertVisible: "Sign in"
+- assertVisible: "Email"

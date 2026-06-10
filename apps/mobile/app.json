@@ -5,12 +5,18 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "scheme": "finditm",
-    "platforms": ["ios", "android"],
+    "platforms": [
+      "ios",
+      "android"
+    ],
     "ios": {
       "bundleIdentifier": "com.finditm.app"
     },
     "android": {
       "package": "com.finditm.app"
-    }
+    },
+    "plugins": [
+      "expo-router"
+    ]
   }
 }
