@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { DATABASE, Database } from "../../database/database.module";
 import { businesses, businessCategories, businessServices } from "../../database/schema/business";
 import { townships } from "../../database/schema/location";
@@ -36,6 +36,10 @@ export interface SearchBusinessesInput {
   offset?: number;
 }
 
+export interface ListBusinessesAdminInput extends SearchBusinessesInput {
+  status?: "ACTIVE" | "SUSPENDED" | "REMOVED";
+}
+
 @Injectable()
 export class BusinessService {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
@@ -66,11 +70,8 @@ export class BusinessService {
     return business;
   }
 
-  async search(input: SearchBusinessesInput) {
-    const limit = Math.min(input.limit ?? 20, 100);
-    const offset = input.offset ?? 0;
-
-    const conditions = [eq(businesses.status, "ACTIVE")];
+  private async buildFilterConditions(input: SearchBusinessesInput) {
+    const conditions: SQL[] = [];
     if (input.townshipId) conditions.push(eq(businesses.townshipId, input.townshipId));
     if (input.query) {
       const like = `%${input.query}%`;
@@ -79,40 +80,84 @@ export class BusinessService {
       );
     }
 
-    let businessIdsByCategory: string[] | null = null;
     if (input.categoryId) {
       const rows = await this.db
         .select({ businessId: businessCategories.businessId })
         .from(businessCategories)
         .where(eq(businessCategories.categoryId, input.categoryId));
-      businessIdsByCategory = rows.map((r) => r.businessId);
-      if (businessIdsByCategory.length === 0) return { results: [], total: 0 };
+      const businessIdsByCategory = rows.map((r) => r.businessId);
+      if (businessIdsByCategory.length === 0) return null;
       conditions.push(inArray(businesses.id, businessIdsByCategory));
     }
 
-    let businessIdsByCity: string[] | null = null;
     if (input.cityId && !input.townshipId) {
       const townshipRows = await this.db
         .select({ id: townships.id })
         .from(townships)
         .where(eq(townships.cityId, input.cityId));
       const townshipIds = townshipRows.map((t) => t.id);
-      if (townshipIds.length === 0) return { results: [], total: 0 };
+      if (townshipIds.length === 0) return null;
       conditions.push(inArray(businesses.townshipId, townshipIds));
     }
 
-    const results = await this.db.query.businesses.findMany({
-      where: and(...conditions),
-      limit,
-      offset,
-      orderBy: desc(businesses.averageRating),
-      with: {
-        township: true,
-        businessCategories: { with: { category: true } },
-      },
-    });
+    return conditions;
+  }
 
-    return { results, total: results.length };
+  async search(input: SearchBusinessesInput) {
+    const limit = Math.min(input.limit ?? 20, 100);
+    const offset = input.offset ?? 0;
+
+    const filterConditions = await this.buildFilterConditions(input);
+    if (filterConditions === null) return { results: [], total: 0 };
+    const conditions = [eq(businesses.status, "ACTIVE"), ...filterConditions];
+
+    const [results, [{ count: total }]] = await Promise.all([
+      this.db.query.businesses.findMany({
+        where: and(...conditions),
+        limit,
+        offset,
+        orderBy: desc(businesses.averageRating),
+        with: {
+          township: true,
+          businessCategories: { with: { category: true } },
+        },
+      }),
+      this.db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(businesses)
+        .where(and(...conditions)),
+    ]);
+
+    return { results, total };
+  }
+
+  async listForAdmin(input: ListBusinessesAdminInput) {
+    const limit = Math.min(input.limit ?? 20, 100);
+    const offset = input.offset ?? 0;
+
+    const filterConditions = await this.buildFilterConditions(input);
+    if (filterConditions === null) return { results: [], total: 0 };
+    const conditions = [...filterConditions];
+    if (input.status) conditions.push(eq(businesses.status, input.status));
+
+    const [results, [{ count: total }]] = await Promise.all([
+      this.db.query.businesses.findMany({
+        where: conditions.length > 0 ? and(...conditions) : undefined,
+        limit,
+        offset,
+        orderBy: desc(businesses.createdAt),
+        with: {
+          township: { with: { city: true } },
+          businessCategories: { with: { category: true } },
+        },
+      }),
+      this.db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(businesses)
+        .where(conditions.length > 0 ? and(...conditions) : undefined),
+    ]);
+
+    return { results, total };
   }
 
   async create(input: CreateBusinessInput) {
@@ -192,6 +237,18 @@ export class BusinessService {
     const fields: Partial<typeof businesses.$inferInsert> = { status };
     if (status === "REMOVED") fields.removedAt = new Date();
     await this.db.update(businesses).set(fields).where(eq(businesses.id, id));
+  }
+
+  async setVerified(id: string, isVerified: boolean) {
+    const [updated] = await this.db
+      .update(businesses)
+      .set({ isVerified })
+      .where(eq(businesses.id, id))
+      .returning();
+    if (!updated) {
+      throw new NotFoundException({ error: "BUSINESS_NOT_FOUND", message: "Business does not exist" });
+    }
+    return updated;
   }
 
   async recomputeRating(businessId: string, executor: { execute: (query: any) => Promise<any> } = this.db) {

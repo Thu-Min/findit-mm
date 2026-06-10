@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, ParseUUIDPipe, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import { AuthenticatedUser, CurrentUser } from "../../common/decorators/current-user.decorator";
 import { DATABASE, Database } from "../../database/database.module";
@@ -16,11 +16,15 @@ import {
   CreateBusinessDto,
   CreateNamedDto,
   CreateTownshipDto,
+  HideResponseDto,
   HideReviewDto,
   InviteAdminDto,
+  ListBusinessesAdminDto,
+  PaginationQueryDto,
   ResolveClaimDto,
   ResolveReportDto,
   UpdateBusinessAdminDto,
+  VerifyBusinessDto,
 } from "./dto/admin.dto";
 
 @Controller("admin")
@@ -73,6 +77,57 @@ export class AdminController {
   ) {
     await this.reviewService.hide(id, user.id, dto.reason);
     return { ok: true };
+  }
+
+  @Patch("responses/:id/hide")
+  async hideResponse(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: HideResponseDto,
+  ) {
+    await this.reviewService.hideResponse(id, user.id, dto.reason);
+    return { ok: true };
+  }
+
+  @Get("businesses")
+  async listBusinesses(@Query() query: ListBusinessesAdminDto) {
+    return this.businessService.listForAdmin({
+      status: query.status,
+      cityId: query.cityId,
+      townshipId: query.townshipId,
+      categoryId: query.categoryId,
+      query: query.q,
+      limit: query.limit,
+      offset: query.offset,
+    });
+  }
+
+  @Get("businesses/:id/reviews")
+  async listBusinessReviews(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Query() query: PaginationQueryDto,
+  ) {
+    const [results, total] = await Promise.all([
+      this.reviewService.listByBusiness(id, { ...query, includeHidden: true }),
+      this.reviewService.countByBusiness(id, { includeHidden: true }),
+    ]);
+    return { results, total };
+  }
+
+  @Patch("businesses/:id/verify")
+  async verifyBusiness(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: VerifyBusinessDto,
+  ) {
+    const business = await this.businessService.setVerified(id, dto.isVerified);
+    await this.auditLog.record({
+      actorId: user.id,
+      action: dto.isVerified ? "BUSINESS_VERIFIED" : "BUSINESS_UNVERIFIED",
+      targetType: "BUSINESS",
+      targetId: id,
+    });
+    return business;
   }
 
   @Post("businesses")

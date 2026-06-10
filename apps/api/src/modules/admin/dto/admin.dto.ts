@@ -1,4 +1,4 @@
-import { ArrayNotEmpty, IsArray, IsEmail, IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from "class-validator";
+import { ArrayNotEmpty, IsArray, IsBoolean, IsEmail, IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from "class-validator";
 import { Type } from "class-transformer";
 
 export class ResolveReportDto {
@@ -43,6 +43,27 @@ export class UpdateBusinessAdminDto {
   status?: "ACTIVE" | "SUSPENDED" | "REMOVED";
 }
 
+export class ListBusinessesAdminDto {
+  @IsOptional() @IsEnum(["ACTIVE", "SUSPENDED", "REMOVED"])
+  status?: "ACTIVE" | "SUSPENDED" | "REMOVED";
+
+  @IsOptional() @IsUUID() cityId?: string;
+  @IsOptional() @IsUUID() townshipId?: string;
+  @IsOptional() @IsUUID() categoryId?: string;
+  @IsOptional() @IsString() @MaxLength(100) q?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) limit?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) offset?: number;
+}
+
+export class VerifyBusinessDto {
+  @IsBoolean() isVerified!: boolean;
+}
+
+export class HideResponseDto {
+  @IsString() @MinLength(3) @MaxLength(500)
+  reason!: string;
+}
+
 export class CreateNamedDto {
   @IsString() @MinLength(1) @MaxLength(100) name!: string;
 }
@@ -58,6 +79,11 @@ export class InviteAdminDto {
 }
 
 export class AuditLogQueryDto {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) limit?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) offset?: number;
+}
+
+export class PaginationQueryDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) limit?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) offset?: number;
 }

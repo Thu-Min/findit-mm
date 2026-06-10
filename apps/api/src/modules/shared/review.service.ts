@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { DATABASE, Database } from "../../database/database.module";
 import { reviews, businessOwnerResponses } from "../../database/schema/review";
 import { businesses } from "../../database/schema/business";
@@ -84,11 +84,16 @@ export class ReviewService {
     }
   }
 
-  async listByBusiness(businessId: string, options: { limit?: number; offset?: number } = {}) {
+  async listByBusiness(
+    businessId: string,
+    options: { limit?: number; offset?: number; includeHidden?: boolean } = {},
+  ) {
     const limit = Math.min(options.limit ?? 20, 100);
     const offset = options.offset ?? 0;
-    return this.db.query.reviews.findMany({
-      where: and(eq(reviews.businessId, businessId), eq(reviews.status, "ACTIVE")),
+    const results = await this.db.query.reviews.findMany({
+      where: options.includeHidden
+        ? eq(reviews.businessId, businessId)
+        : and(eq(reviews.businessId, businessId), eq(reviews.status, "ACTIVE")),
       orderBy: desc(reviews.createdAt),
       limit,
       offset,
@@ -97,6 +102,39 @@ export class ReviewService {
         response: true,
       },
     });
+    if (options.includeHidden) return results;
+    return results.map((review) =>
+      review.response?.status === "HIDDEN" ? { ...review, response: null } : review,
+    );
+  }
+
+  async countByBusiness(businessId: string, options: { includeHidden?: boolean } = {}) {
+    const [{ count }] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(reviews)
+      .where(
+        options.includeHidden
+          ? eq(reviews.businessId, businessId)
+          : and(eq(reviews.businessId, businessId), eq(reviews.status, "ACTIVE")),
+      );
+    return count;
+  }
+
+  async getResponseStats(businessId: string) {
+    const [{ totalReviews, respondedReviews }] = await this.db
+      .select({
+        totalReviews: sql<number>`count(*)::int`,
+        respondedReviews: sql<number>`count(${businessOwnerResponses.id}) filter (where ${businessOwnerResponses.status} = 'ACTIVE')::int`,
+      })
+      .from(reviews)
+      .leftJoin(businessOwnerResponses, eq(businessOwnerResponses.reviewId, reviews.id))
+      .where(and(eq(reviews.businessId, businessId), eq(reviews.status, "ACTIVE")));
+
+    return {
+      totalReviews,
+      respondedReviews,
+      responseRate: totalReviews === 0 ? 0 : Math.round((respondedReviews / totalReviews) * 100) / 100,
+    };
   }
 
   async hide(reviewId: string, adminId: string, reason: string) {
@@ -120,6 +158,30 @@ export class ReviewService {
       targetType: "REVIEW",
       targetId: reviewId,
       details: { reason, businessId: review.businessId },
+    });
+  }
+
+  async hideResponse(responseId: string, adminId: string, reason: string) {
+    const [response] = await this.db
+      .select()
+      .from(businessOwnerResponses)
+      .where(eq(businessOwnerResponses.id, responseId))
+      .limit(1);
+    if (!response) {
+      throw new NotFoundException({ error: "RESPONSE_NOT_FOUND", message: "Response does not exist" });
+    }
+
+    await this.db
+      .update(businessOwnerResponses)
+      .set({ status: "HIDDEN", hiddenBy: adminId, hiddenAt: new Date() })
+      .where(eq(businessOwnerResponses.id, responseId));
+
+    await this.audit.record({
+      actorId: adminId,
+      action: "RESPONSE_HIDDEN",
+      targetType: "REVIEW",
+      targetId: response.reviewId,
+      details: { reason, responseId },
     });
   }
 

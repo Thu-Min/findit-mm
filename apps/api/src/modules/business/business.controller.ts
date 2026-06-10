@@ -1,11 +1,18 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { CurrentUser, AuthenticatedUser } from "../../common/decorators/current-user.decorator";
 import { ValidTokenGuard } from "../../guards/valid-token.guard";
 import { BusinessOwnership, BusinessOwnershipGuard } from "../../guards/business-ownership.guard";
 import { BusinessService } from "../shared/business.service";
 import { ClaimService } from "../shared/claim.service";
 import { ReviewService } from "../shared/review.service";
-import { RespondToReviewDto, SubmitClaimDto, UpdateBusinessDto } from "./dto/business.dto";
+import { UserService } from "../shared/user.service";
+import {
+  PaginationDto,
+  RespondToReviewDto,
+  SubmitClaimDto,
+  UpdateBusinessDto,
+  UpdateProfileDto,
+} from "./dto/business.dto";
 
 @Controller("business")
 @UseGuards(ValidTokenGuard)
@@ -14,6 +21,7 @@ export class BusinessController {
     private readonly businessService: BusinessService,
     private readonly claimService: ClaimService,
     private readonly reviewService: ReviewService,
+    private readonly userService: UserService,
   ) {}
 
   @Get("my-businesses")
@@ -27,9 +35,34 @@ export class BusinessController {
   @UseGuards(BusinessOwnershipGuard)
   @BusinessOwnership("businessId")
   async dashboard(@Param("businessId", ParseUUIDPipe) businessId: string) {
-    const business = await this.businessService.findById(businessId);
-    const recentReviews = await this.reviewService.listByBusiness(businessId, { limit: 20 });
-    return { business, recentReviews };
+    const [business, stats, recentReviews] = await Promise.all([
+      this.businessService.findById(businessId),
+      this.reviewService.getResponseStats(businessId),
+      this.reviewService.listByBusiness(businessId, { limit: 20 }),
+    ]);
+    return {
+      business,
+      metrics: {
+        averageRating: Number(business.averageRating),
+        totalReviews: stats.totalReviews,
+        responseRate: stats.responseRate,
+      },
+      recentReviews,
+    };
+  }
+
+  @Get("businesses/:businessId/reviews")
+  @UseGuards(BusinessOwnershipGuard)
+  @BusinessOwnership("businessId")
+  async reviews(
+    @Param("businessId", ParseUUIDPipe) businessId: string,
+    @Query() pagination: PaginationDto,
+  ) {
+    const [results, total] = await Promise.all([
+      this.reviewService.listByBusiness(businessId, pagination),
+      this.reviewService.countByBusiness(businessId),
+    ]);
+    return { results, total };
   }
 
   @Post("businesses/:businessId/update")
@@ -64,5 +97,15 @@ export class BusinessController {
   @Get("claims")
   async myClaims(@CurrentUser() user: AuthenticatedUser) {
     return this.claimService.listByUser(user.id);
+  }
+
+  @Get("profile")
+  async profile(@CurrentUser() user: AuthenticatedUser) {
+    return this.userService.findById(user.id);
+  }
+
+  @Patch("profile")
+  async updateProfile(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateProfileDto) {
+    return this.userService.updateProfile(user.id, dto);
   }
 }

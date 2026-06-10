@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "business_claims_active_business_unique" ON "business_claims" USING btree ("business_id") WHERE "business_claims"."status" IN ('PENDING', 'APPROVED');

@@ -1,4 +1,5 @@
-import { pgTable, uuid, text, varchar, timestamp, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, varchar, timestamp, pgEnum, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { users } from "./user";
 import { businesses } from "./business";
 
@@ -16,4 +17,8 @@ export const businessClaims = pgTable("business_claims", {
   rejectionReason: text("rejection_reason"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
-});
+}, (table) => [
+  uniqueIndex("business_claims_active_business_unique")
+    .on(table.businessId)
+    .where(sql`${table.status} IN ('PENDING', 'APPROVED')`),
+]);

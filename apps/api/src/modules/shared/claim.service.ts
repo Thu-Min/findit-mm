@@ -3,6 +3,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { DATABASE, Database } from "../../database/database.module";
 import { businessClaims } from "../../database/schema/claim";
 import { AuditLogService } from "./audit-log.service";
+import { BusinessService } from "./business.service";
 
 export interface CreateClaimInput {
   userId: string;
@@ -16,9 +17,12 @@ export class ClaimService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     private readonly audit: AuditLogService,
+    private readonly businessService: BusinessService,
   ) {}
 
   async create(input: CreateClaimInput) {
+    await this.businessService.requireActive(input.businessId);
+
     const [existing] = await this.db
       .select()
       .from(businessClaims)
@@ -36,16 +40,26 @@ export class ClaimService {
       });
     }
 
-    const [claim] = await this.db
-      .insert(businessClaims)
-      .values({
-        userId: input.userId,
-        businessId: input.businessId,
-        evidenceText: input.evidenceText,
-        evidenceUrl: input.evidenceUrl,
-      })
-      .returning();
-    return claim;
+    try {
+      const [claim] = await this.db
+        .insert(businessClaims)
+        .values({
+          userId: input.userId,
+          businessId: input.businessId,
+          evidenceText: input.evidenceText,
+          evidenceUrl: input.evidenceUrl,
+        })
+        .returning();
+      return claim;
+    } catch (err) {
+      if (err instanceof Error && err.message.includes("business_claims_active_business_unique")) {
+        throw new ConflictException({
+          error: "CLAIM_ALREADY_EXISTS",
+          message: "This business already has an active claim",
+        });
+      }
+      throw err;
+    }
   }
 
   async listPending() {
