@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ACCESS_COOKIE } from "./src/lib/auth-cookies";
 
-const PUBLIC_PATHS = ["/login", "/_next", "/favicon.ico", "/api/auth/request-otp", "/api/auth/verify-otp"];
+const PUBLIC_PATHS = ["/login", "/healthz", "/_next", "/favicon.ico", "/api/auth/request-otp", "/api/auth/verify-otp"];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
