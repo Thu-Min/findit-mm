@@ -1,5 +1,5 @@
 import { plainToInstance } from "class-transformer";
-import { IsEnum, IsNumber, IsOptional, IsString, validateSync } from "class-validator";
+import { IsEnum, IsNumber, IsOptional, IsString, ValidateIf, validateSync } from "class-validator";
 
 enum NodeEnv {
   Development = "development",
@@ -28,13 +28,17 @@ export class EnvironmentVariables {
   @IsString()
   JWT_REFRESH_SECRET!: string;
 
+  // Required in production: without it the email service falls back to logging
+  // OTP codes to the console and no real email is ever delivered.
+  @ValidateIf((o: EnvironmentVariables) => o.NODE_ENV === NodeEnv.Production || o.RESEND_API_KEY !== undefined)
   @IsString()
-  @IsOptional()
   RESEND_API_KEY?: string;
 
+  // Required in production alongside RESEND_API_KEY; optional in development,
+  // where the email service falls back to its default sender address.
+  @ValidateIf((o: EnvironmentVariables) => o.NODE_ENV === NodeEnv.Production || o.EMAIL_FROM !== undefined)
   @IsString()
-  @IsOptional()
-  EMAIL_FROM?: string = "noreply@finditm.com";
+  EMAIL_FROM?: string;
 
   @IsString()
   @IsOptional()

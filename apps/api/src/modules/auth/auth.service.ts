@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { eq } from "drizzle-orm";
@@ -76,7 +76,7 @@ export class AuthService {
     const [user] = await this.db.select().from(users).where(eq(users.id, newToken.userId)).limit(1);
     if (!user || !user.isActive) {
       await this.refresh.revoke(newToken.token);
-      throw new Error("USER_INACTIVE");
+      throw new UnauthorizedException({ error: "USER_INACTIVE", message: "This account has been deactivated" });
     }
     const accessToken = await this.signAccessToken(user.id, user.role);
     return {

@@ -15,12 +15,17 @@ export class GlobalExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
-    const request = ctx.getRequest<{ url?: string; method?: string }>();
+    const request = ctx.getRequest<{ url?: string; method?: string; ip?: string }>();
 
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const body = exception.getResponse();
       const normalized = this.normalizeHttpException(status, body);
+      if (status === HttpStatus.UNAUTHORIZED || status === HttpStatus.FORBIDDEN) {
+        this.logger.warn(
+          `Auth failure: ${request.method} ${request.url} ${status} ${normalized.error} ip=${request.ip}`,
+        );
+      }
       response.status(status).json(normalized);
       return;
     }
