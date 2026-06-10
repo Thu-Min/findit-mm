@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { use, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Pencil } from "lucide-react";
+import { Pencil, Star } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { Badge } from "@findit-mm/ui/badge";
 import { Button } from "@findit-mm/ui/button";
@@ -26,20 +26,33 @@ interface BusinessDetail {
   businessServices: Array<{ service: { id: string; name: string } }>;
 }
 
+interface DashboardMetrics {
+  averageRating: number;
+  totalReviews: number;
+  responseRate: number;
+}
+
+interface DashboardResponse {
+  business: BusinessDetail;
+  metrics: DashboardMetrics;
+  recentReviews: unknown[];
+}
+
 type Tab = "overview" | "reviews" | "settings";
 
 export default function BusinessDashboardPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [tab, setTab] = useState<Tab>("overview");
 
-  const query = useQuery<{ business: BusinessDetail; recentReviews: unknown[] }>({
+  const query = useQuery<DashboardResponse>({
     queryKey: ["business-dashboard", id],
     queryFn: () => apiClient.get(`/business/businesses/${id}/dashboard`),
   });
 
   if (query.isLoading) return <p className="text-sm text-slate-500">Loading…</p>;
   const business = query.data?.business;
-  if (!business) return <p className="text-sm text-slate-500">Business not found.</p>;
+  const metrics = query.data?.metrics;
+  if (!business || !metrics) return <p className="text-sm text-slate-500">Business not found.</p>;
 
   return (
     <div className="space-y-6">
@@ -61,14 +74,14 @@ export default function BusinessDashboardPage({ params }: { params: Promise<{ id
           Overview
         </TabButton>
         <TabButton active={tab === "reviews"} onClick={() => setTab("reviews")}>
-          Reviews ({business.reviewCount})
+          Reviews ({metrics.totalReviews})
         </TabButton>
         <TabButton active={tab === "settings"} onClick={() => setTab("settings")}>
           Settings
         </TabButton>
       </div>
 
-      {tab === "overview" && <OverviewTab business={business} />}
+      {tab === "overview" && <OverviewTab business={business} metrics={metrics} />}
       {tab === "reviews" && <ReviewsTab businessId={id} />}
       {tab === "settings" && <SettingsTab businessId={id} />}
     </div>
@@ -89,25 +102,28 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
   );
 }
 
-function OverviewTab({ business }: { business: BusinessDetail }) {
+function OverviewTab({ business, metrics }: { business: BusinessDetail; metrics: DashboardMetrics }) {
   return (
     <div className="grid gap-4 md:grid-cols-3">
       <Card>
         <CardHeader>
           <CardDescription>Average rating</CardDescription>
-          <CardTitle className="text-3xl">{Number(business.averageRating).toFixed(1)}</CardTitle>
+          <CardTitle className="flex items-center gap-3 text-3xl">
+            {metrics.averageRating.toFixed(1)}
+            <Stars rating={Math.round(metrics.averageRating)} />
+          </CardTitle>
         </CardHeader>
       </Card>
       <Card>
         <CardHeader>
           <CardDescription>Total reviews</CardDescription>
-          <CardTitle className="text-3xl">{business.reviewCount}</CardTitle>
+          <CardTitle className="text-3xl">{metrics.totalReviews}</CardTitle>
         </CardHeader>
       </Card>
       <Card>
         <CardHeader>
-          <CardDescription>Township</CardDescription>
-          <CardTitle className="text-3xl">{business.township.name}</CardTitle>
+          <CardDescription>Response rate</CardDescription>
+          <CardTitle className="text-3xl">{Math.round(metrics.responseRate * 100)}%</CardTitle>
         </CardHeader>
       </Card>
 
@@ -117,6 +133,7 @@ function OverviewTab({ business }: { business: BusinessDetail }) {
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           <Row label="Address" value={business.address} />
+          <Row label="Township" value={business.township.name} />
           <Row label="Phone" value={business.phone ?? "—"} />
           <Row label="Email" value={business.email ?? "—"} />
           <Row label="Description" value={business.description ?? "—"} />
@@ -142,6 +159,23 @@ function OverviewTab({ business }: { business: BusinessDetail }) {
   );
 }
 
+function Stars({ rating }: { rating: number }) {
+  return (
+    <div className="flex gap-0.5">
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Star
+          key={i}
+          className={
+            i <= rating
+              ? "size-4 fill-amber-400 stroke-amber-400"
+              : "size-4 stroke-slate-300"
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="grid grid-cols-[140px_1fr] gap-3">
@@ -157,7 +191,7 @@ function SettingsTab({ businessId }: { businessId: string }) {
       <CardHeader>
         <CardTitle>Manage listing</CardTitle>
         <CardDescription>
-          Update your business profile, hours, categories, and services.
+          Update your business profile, categories, and services.
         </CardDescription>
       </CardHeader>
       <CardContent>

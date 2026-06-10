@@ -20,7 +20,7 @@ export default function ProfilePage() {
   const queryClient = useQueryClient();
   const profileQuery = useQuery<Profile>({
     queryKey: ["profile"],
-    queryFn: () => apiClient.get("/user/profile"),
+    queryFn: () => apiClient.get("/business/profile"),
   });
 
   const [form, setForm] = useState({ name: "", phoneNumber: "", profilePictureUrl: "" });
@@ -38,7 +38,7 @@ export default function ProfilePage() {
 
   const mutation = useMutation({
     mutationFn: () =>
-      apiClient.patch("/user/profile", {
+      apiClient.patch("/business/profile", {
         name: form.name,
         phoneNumber: form.phoneNumber || undefined,
         profilePictureUrl: form.profilePictureUrl || undefined,

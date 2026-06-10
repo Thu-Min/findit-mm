@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Star } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { Button } from "@findit-mm/ui/button";
@@ -17,15 +17,31 @@ interface Review {
   response: { id: string; text: string; createdAt: string } | null;
 }
 
+interface ReviewsResponse {
+  results: Review[];
+  total: number;
+}
+
+const PAGE_SIZE = 20;
+
 export function ReviewsTab({ businessId }: { businessId: string }) {
-  const { data: dashboard } = useQuery<{ recentReviews: Review[] }>({
-    queryKey: ["business-dashboard", businessId],
-    queryFn: () => apiClient.get(`/business/businesses/${businessId}/dashboard`),
+  const [offset, setOffset] = useState(0);
+
+  const query = useQuery<ReviewsResponse>({
+    queryKey: ["business-reviews", businessId, offset],
+    queryFn: () =>
+      apiClient.get(`/business/businesses/${businessId}/reviews?limit=${PAGE_SIZE}&offset=${offset}`),
+    placeholderData: keepPreviousData,
   });
 
-  const reviews = dashboard?.recentReviews ?? [];
+  if (query.isLoading) {
+    return <p className="text-sm text-slate-500">Loading…</p>;
+  }
 
-  if (reviews.length === 0) {
+  const reviews = query.data?.results ?? [];
+  const total = query.data?.total ?? 0;
+
+  if (total === 0) {
     return (
       <Card>
         <CardContent className="py-10 text-center text-sm text-slate-500">
@@ -35,11 +51,38 @@ export function ReviewsTab({ businessId }: { businessId: string }) {
     );
   }
 
+  const from = offset + 1;
+  const to = Math.min(offset + reviews.length, total);
+
   return (
     <div className="space-y-3">
       {reviews.map((review) => (
         <ReviewCard key={review.id} businessId={businessId} review={review} />
       ))}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <span className="text-sm text-slate-500">
+          {from}–{to} of {total}
+        </span>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={offset === 0 || query.isFetching}
+            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+          >
+            Prev
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={offset + PAGE_SIZE >= total || query.isFetching}
+            onClick={() => setOffset(offset + PAGE_SIZE)}
+          >
+            Next
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -53,6 +96,7 @@ function ReviewCard({ businessId, review }: { businessId: string; review: Review
     mutationFn: () => apiClient.post(`/business/reviews/${review.id}/respond`, { text }),
     onSuccess: () => {
       setEditing(false);
+      queryClient.invalidateQueries({ queryKey: ["business-reviews", businessId] });
       queryClient.invalidateQueries({ queryKey: ["business-dashboard", businessId] });
     },
   });
